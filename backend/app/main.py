@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.api import eval as eval_api
+from app.api import rag as rag_api
 
 app = FastAPI(
     title="MindForge",
@@ -10,6 +11,7 @@ app = FastAPI(
 
 
 app.include_router(eval_api.router)
+app.include_router(rag_api.router)
 
 
 @app.get("/health")
