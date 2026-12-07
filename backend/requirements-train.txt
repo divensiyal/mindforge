@@ -1,0 +1,5 @@
+# Only needed on the GPU machine (Colab / Kaggle), not for the API server
+torch
+transformers>=4.44
+peft>=0.12
+accelerate>=0.33
