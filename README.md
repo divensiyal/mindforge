@@ -1,5 +1,7 @@
 # MindForge
 
+[![CI](https://github.com/divensiyal/mindforge/actions/workflows/ci.yml/badge.svg)](https://github.com/divensiyal/mindforge/actions/workflows/ci.yml)
+
 **Should you use RAG, fine-tuning, or both? MindForge measures it on your documents and tells you, with the statistics to back it.**
 
 Teams usually guess between retrieval (RAG) and fine-tuning, then spend weeks and GPU money finding out. MindForge makes it a measurement:
@@ -17,7 +19,7 @@ Teams usually guess between retrieval (RAG) and fine-tuning, then spend weeks an
 | 2 | RAG pipeline (chunking, BM25 / dense / hybrid, retrieval eval) | Done |
 | 3 | LoRA fine-tuning (leak-free split, training script, adapter setup) | Done, GPU run pending |
 | 4 | Comparison engine, recommendation, React dashboard | Done |
-| 5 | Deployment (Docker, Render/Fly + Vercel, CI) | Next |
+| 5 | Deployment (Docker, Render + Vercel, CI, rate limits, retries) | Config done, see [docs/DEPLOY.md](docs/DEPLOY.md) |
 
 ## Run it locally
 
@@ -25,7 +27,7 @@ Backend (Python 3.11+):
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn app.main:app --reload        # http://localhost:8000/docs
 pytest -q
 ```
@@ -76,4 +78,4 @@ Fine-tuning runs on a free GPU: see [docs/TRAINING.md](docs/TRAINING.md).
 
 ## Stack
 
-FastAPI · Pydantic · NumPy · React + Vite · PEFT/Transformers (training) · pytest
+FastAPI · Pydantic · NumPy · React + Vite · PEFT/Transformers (training) · pytest · Docker · GitHub Actions · Render · Vercel

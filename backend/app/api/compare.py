@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.compare.engine import SETUPS, ComparisonResult, load_samples, run_comparison
+from app.core.llm import LLMError
+from app.core.ratelimit import rate_limited
 from app.compare.recommend import Priorities, Recommendation, recommend
 from app.eval.schemas import Document, EvalReport
 
@@ -24,7 +26,7 @@ class CompareRequest(BaseModel):
     k: int = Field(default=3, ge=1, le=10)
 
 
-@router.post("/compare/run", response_model=ComparisonResult)
+@router.post("/compare/run", response_model=ComparisonResult, dependencies=[Depends(rate_limited)])
 def compare_run(req: CompareRequest) -> ComparisonResult:
     if sum(len(d.text) for d in req.documents) > MAX_TOTAL_CHARS:
         raise HTTPException(413, f"Documents are too large for the demo (max {MAX_TOTAL_CHARS} characters).")
@@ -34,6 +36,8 @@ def compare_run(req: CompareRequest) -> ComparisonResult:
         )
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    except LLMError as e:
+        raise HTTPException(502, f"The LLM provider failed: {e}") from e
 
 
 class RecommendRequest(BaseModel):

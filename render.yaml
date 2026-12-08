@@ -1,0 +1,24 @@
+# Render Blueprint: New > Blueprint > pick this repo. Render creates the API service from this file.
+services:
+  - type: web
+    name: mindforge-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MINDFORGE_LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: MINDFORGE_LLM_API_KEY
+        sync: false # secret: entered in the Render dashboard, never committed
+      - key: MINDFORGE_LLM_MODEL
+        sync: false
+      - key: MINDFORGE_CORS_ORIGINS
+        sync: false # your Vercel URL, e.g. https://mindforge.vercel.app
+      - key: MINDFORGE_RATE_LIMIT_PER_HOUR
+        value: "10"
+      - key: MINDFORGE_MAX_ITEMS_LIVE
+        value: "20"

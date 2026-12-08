@@ -1,9 +1,10 @@
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.llm import client_from_env
+from app.core.ratelimit import rate_limited
 from app.eval.schemas import Document, SystemOutput
 from app.rag.chunker import chunk_documents
 from app.rag.pipeline import RAGSystem
@@ -61,7 +62,7 @@ def search(req: QueryRequest) -> dict:
     return {"results": [{"chunk_id": c.id, "doc_id": c.doc_id, "text": c.text, "score": s} for c, s in hits]}
 
 
-@router.post("/answer", response_model=SystemOutput)
+@router.post("/answer", response_model=SystemOutput, dependencies=[Depends(rate_limited)])
 def answer(req: QueryRequest) -> SystemOutput:
     llm = client_from_env()
     if llm is None:

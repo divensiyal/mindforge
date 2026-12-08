@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core.llm import client_from_env
+from app.core.ratelimit import rate_limited
 from app.eval.generator import generate_heuristic, generate_with_llm
 from app.eval.runner import aggregate, score_output
 from app.eval.schemas import Document, EvalItem, EvalReport, SystemOutput
@@ -19,7 +20,7 @@ class GenerateResponse(BaseModel):
     items: list[EvalItem]
 
 
-@router.post("/generate", response_model=GenerateResponse)
+@router.post("/generate", response_model=GenerateResponse, dependencies=[Depends(rate_limited)])
 def generate(req: GenerateRequest) -> GenerateResponse:
     llm = client_from_env()
     if llm is not None:

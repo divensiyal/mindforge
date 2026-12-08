@@ -1,0 +1,14 @@
+# Local run of the API in the same container that's deployed:
+#   docker compose up --build      -> http://localhost:8000/docs
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MINDFORGE_LLM_BASE_URL: ${MINDFORGE_LLM_BASE_URL:-}
+      MINDFORGE_LLM_API_KEY: ${MINDFORGE_LLM_API_KEY:-}
+      MINDFORGE_LLM_MODEL: ${MINDFORGE_LLM_MODEL:-}
+      MINDFORGE_RATE_LIMIT_PER_HOUR: "0"

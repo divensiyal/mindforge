@@ -67,9 +67,13 @@ export default function App() {
           </p>
         </div>
         <span className={`status-pill ${backendDown ? "down" : health?.llm_configured ? "llm" : "demo"}`}>
-          {!health ? "Connecting…" : backendDown ? "Backend offline" : health.llm_configured ? "Live LLM" : "Demo mode"}
+          {!health ? "Waking the server…" : backendDown ? "Backend offline" : health.llm_configured ? "Live LLM" : "Demo mode"}
         </span>
       </header>
+
+      {!health && (
+        <p className="muted small">The free-tier API sleeps when idle and can take up to a minute to wake up.</p>
+      )}
 
       {backendDown && (
         <p className="error" role="alert">

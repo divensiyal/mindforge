@@ -1,12 +1,13 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api import compare as compare_api
 from app.api import eval as eval_api
 from app.api import rag as rag_api
-from app.core.llm import client_from_env
+from app.core.llm import LLMError, client_from_env
 
 app = FastAPI(
     title="MindForge",
@@ -20,6 +21,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(LLMError)
+async def llm_error(_: Request, exc: LLMError) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": f"The LLM provider failed: {exc}"})
+
 
 app.include_router(eval_api.router)
 app.include_router(rag_api.router)

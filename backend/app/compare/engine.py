@@ -63,6 +63,7 @@ def run_comparison(
     if real_llm:
         items, gen = generate_with_llm(documents, real_llm, per_passage), "llm"
         answerer, mode = real_llm, "llm"
+        max_items = min(max_items, int(os.getenv("MINDFORGE_MAX_ITEMS_LIVE", "20")))
     else:
         items, gen = generate_heuristic(documents, per_passage), "heuristic"
         answerer, mode = ExtractiveReader(), "demo"
