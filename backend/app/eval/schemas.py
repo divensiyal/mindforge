@@ -32,6 +32,7 @@ class SystemOutput(BaseModel):
 
 class ItemScore(BaseModel):
     item_id: str
+    answer: str = ""
     exact_match: float
     f1: float
     groundedness: float

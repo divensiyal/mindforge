@@ -25,6 +25,7 @@ def score_output(
     )
     return ItemScore(
         item_id=item.id,
+        answer=out.answer,
         exact_match=metrics.exact_match(out.answer, item.reference_answer),
         f1=metrics.token_f1(out.answer, item.reference_answer),
         groundedness=g,

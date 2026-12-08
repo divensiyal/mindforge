@@ -1,31 +1,79 @@
 # MindForge
 
-**Should you use RAG, fine-tuning, or both? MindForge measures it and tells you.**
+**Should you use RAG, fine-tuning, or both? MindForge measures it on your documents and tells you, with the statistics to back it.**
 
-Upload your documents and describe the task. MindForge auto-generates an evaluation set, runs four setups against it (base model, RAG, LoRA fine-tuned, fine-tuned + RAG), scores them on accuracy, hallucination rate, latency and cost, recommends a winner with evidence, and deploys it as an API.
+Teams usually guess between retrieval (RAG) and fine-tuning, then spend weeks and GPU money finding out. MindForge makes it a measurement:
+
+1. **Writes a test set from your documents.** An LLM generates question/answer pairs from each passage; answers the passage doesn't support are dropped.
+2. **Runs every setup on the same questions.** Base model, RAG with BM25 / dense / hybrid retrieval, and LoRA fine-tuned adapters (with or without RAG).
+3. **Scores them.** Token F1, exact match, hallucination rate (groundedness check), refusal rate, retrieval hit rate and MRR, latency (avg, p95) and cost.
+4. **Recommends one.** Metrics are weighted by your priorities, and a paired bootstrap test says whether the winner's lead is real or within noise.
 
 ## Status
 
-Early development. Building in phases:
+| Phase | What | State |
+|---|---|---|
+| 1 | Evaluation engine (synthetic Q&A, metrics, runner) | Done |
+| 2 | RAG pipeline (chunking, BM25 / dense / hybrid, retrieval eval) | Done |
+| 3 | LoRA fine-tuning (leak-free split, training script, adapter setup) | Done, GPU run pending |
+| 4 | Comparison engine, recommendation, React dashboard | Done |
+| 5 | Deployment (Docker, Render/Fly + Vercel, CI) | Next |
 
-1. Evaluation engine (synthetic Q&A generation + scoring)
-2. RAG pipeline (chunking, embeddings, retrieval)
-3. LoRA fine-tuning pipeline
-4. Comparison dashboard + recommendation
-5. One-click API deployment + live demo
+## Run it locally
 
-## Stack
-
-- Backend: Python, FastAPI
-- Frontend: React
-- Training: LoRA on small open models (Qwen2.5-1.5B / Llama-3.2-1B)
-
-## Run the backend
+Backend (Python 3.11+):
 
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload        # http://localhost:8000/docs
+pytest -q
 ```
 
-Health check: http://localhost:8000/health
+Frontend (Node 18+):
+
+```bash
+cd frontend
+npm install
+npm run dev                          # http://localhost:5173
+```
+
+Click **Load sample handbook**, then **Run comparison**.
+
+### Demo mode vs live LLM
+
+With no LLM configured, MindForge runs in **demo mode**: questions are fill-in-the-blank and answers come from an offline extractive reader. The whole pipeline runs, but the scores don't represent a real model. For real results, point it at any OpenAI-compatible endpoint (Groq, OpenRouter, Together, Ollama, vLLM):
+
+```bash
+export MINDFORGE_LLM_BASE_URL=https://api.groq.com/openai/v1
+export MINDFORGE_LLM_API_KEY=...
+export MINDFORGE_LLM_MODEL=...
+# optional, for cost numbers
+export MINDFORGE_PRICE_PROMPT_PER_1K=0.0005
+export MINDFORGE_PRICE_COMPLETION_PER_1K=0.0008
+```
+
+Fine-tuning runs on a free GPU: see [docs/TRAINING.md](docs/TRAINING.md).
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Status and whether an LLM is configured |
+| `GET /samples` | The sample handbook |
+| `POST /eval/generate` | Documents to a test set |
+| `POST /eval/score` | Score any setup's outputs |
+| `POST /rag/index`, `/rag/search`, `/rag/answer` | RAG collections |
+| `POST /compare/run` | Full comparison and recommendation |
+| `POST /compare/recommend` | Re-rank reports, e.g. adding a fine-tuned adapter scored on Colab |
+
+## Design decisions
+
+- **Vendor-neutral.** One OpenAI-compatible client, so any provider or a local model works.
+- **Fair comparison.** Every setup is scored against the same source passage, and training questions never overlap test questions.
+- **Refusals aren't hallucinations.** "I don't know" is tracked as a refusal, not counted as made-up content.
+- **Noise isn't a winner.** Latency gaps under 5 ms and cost gaps under $0.0001 count as ties, and quality gaps are bootstrap-tested.
+
+## Stack
+
+FastAPI · Pydantic · NumPy · React + Vite · PEFT/Transformers (training) · pytest
