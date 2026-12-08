@@ -91,7 +91,9 @@ def generate_heuristic(documents: list[Document], per_passage: int = 2) -> list[
     for doc in documents:
         for passage in split_passages(doc):
             made = 0
-            for sentence in re.split(r"(?<=[.!?])\s+", passage.text):
+            body = "\n".join(ln for ln in passage.text.splitlines() if not ln.lstrip().startswith("#"))
+            for sentence in re.split(r"(?<=[.!?])\s+", body):
+                sentence = sentence.strip()
                 if made >= per_passage:
                     break
                 match = re.search(r"\b(\d[\d,.]*|[A-Z][a-zA-Z]{3,})\b", sentence[1:])

@@ -53,5 +53,14 @@ def groundedness(answer: str, contexts: list[str]) -> float:
     return hits / len(words)
 
 
+_ABSTAIN = ("dont know", "do not know", "not in context", "cannot answer", "cant answer", "unknown")
+
+
+def is_abstention(answer: str) -> bool:
+    """Declining to answer is safe behaviour, not a hallucination, so it is tracked separately."""
+    norm = normalize(answer).replace("the ", "")
+    return not norm or any(p in norm for p in _ABSTAIN)
+
+
 def is_hallucinated(score: float, threshold: float = 0.5) -> bool:
     return score < threshold

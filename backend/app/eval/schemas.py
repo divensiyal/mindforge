@@ -36,6 +36,7 @@ class ItemScore(BaseModel):
     f1: float
     groundedness: float
     hallucinated: bool
+    abstained: bool = False
     latency_s: float
     cost_usd: float
 
@@ -47,6 +48,7 @@ class EvalReport(BaseModel):
     f1: float
     groundedness: float
     hallucination_rate: float
+    abstention_rate: float = 0.0
     avg_latency_s: float
     p95_latency_s: float
     total_cost_usd: float

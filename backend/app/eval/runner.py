@@ -17,6 +17,7 @@ def score_output(
     price_per_1k_completion: float = 0.0,
 ) -> ItemScore:
     # Judge every setup against the same ground truth: the passage the question came from.
+    abstained = metrics.is_abstention(out.answer)
     g = metrics.groundedness(out.answer, [item.source_passage])
     cost = (
         out.prompt_tokens / 1000 * price_per_1k_prompt
@@ -27,7 +28,8 @@ def score_output(
         exact_match=metrics.exact_match(out.answer, item.reference_answer),
         f1=metrics.token_f1(out.answer, item.reference_answer),
         groundedness=g,
-        hallucinated=metrics.is_hallucinated(g),
+        hallucinated=not abstained and metrics.is_hallucinated(g),
+        abstained=abstained,
         latency_s=out.latency_s,
         cost_usd=cost,
     )
@@ -50,6 +52,7 @@ def aggregate(system_name: str, scores: list[ItemScore]) -> EvalReport:
         f1=sum(s.f1 for s in scores) / n,
         groundedness=sum(s.groundedness for s in scores) / n,
         hallucination_rate=sum(s.hallucinated for s in scores) / n,
+        abstention_rate=sum(s.abstained for s in scores) / n,
         avg_latency_s=sum(latencies) / n,
         p95_latency_s=p95,
         total_cost_usd=sum(s.cost_usd for s in scores),
