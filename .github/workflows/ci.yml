@@ -45,8 +45,16 @@ jobs:
       - name: Smoke test the container
         run: |
           docker run -d -p 8000:8000 --name api mindforge-api
-          for i in $(seq 1 20); do curl -fs localhost:8000/health && exit 0; sleep 1; done
-          docker logs api; exit 1
+          for i in $(seq 1 30); do curl -fs localhost:8000/health > /dev/null && break; sleep 1; done
+          health=$(curl -fs localhost:8000/health) || { docker logs api; exit 1; }
+          echo "$health"
+          # The real embedding model must load from the baked-in cache, not fall back.
+          echo "$health" | python3 -c "import sys,json; e=json.load(sys.stdin)['embedder']; assert e['name'].startswith('fastembed') and not e['fallback'], e"
+          curl -fs -X POST localhost:8000/rag/index -H 'Content-Type: application/json' \
+            -d '{"collection":"t","retriever":"dense","documents":[{"id":"a","text":"Passwords rotate every 90 days."},{"id":"b","text":"Hotels are capped at 8000 rupees."}]}'
+          curl -fs -X POST localhost:8000/rag/search -H 'Content-Type: application/json' \
+            -d '{"collection":"t","question":"how often do I change my login credentials","k":1}' | tee /tmp/s.json
+          python3 -c "import json; r=json.load(open('/tmp/s.json'))['results']; assert r[0]['doc_id']=='a', r"
 
   train-smoke:
     # Runs the real fine-tuning path (prepare -> LoRA train -> 4-setup benchmark) on a tiny
