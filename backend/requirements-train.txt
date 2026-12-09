@@ -1,5 +1,5 @@
-# Only needed on the GPU machine (Colab / Kaggle), not for the API server
-torch
-transformers>=4.44
-peft>=0.12
+# Only needed on the GPU machine (Colab / Kaggle) or for the CI smoke test, not on the API server.
+# torch is preinstalled on Colab/Kaggle; elsewhere install the build for your hardware.
+transformers>=4.45,<5
+peft>=0.13
 accelerate>=0.33
