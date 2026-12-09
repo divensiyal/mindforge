@@ -13,7 +13,7 @@ from app.main import app
 def _report(name, f1s, latency=0.1, cost=0.0, halluc=None):
     halluc = halluc or [False] * len(f1s)
     items = [
-        ItemScore(item_id=str(i), exact_match=f, f1=f, groundedness=1.0, hallucinated=h,
+        ItemScore(item_id=str(i), exact_match=f, f1=f, recall=f, groundedness=1.0, hallucinated=h,
                   latency_s=latency, cost_usd=cost / len(f1s))
         for i, (f, h) in enumerate(zip(f1s, halluc))
     ]

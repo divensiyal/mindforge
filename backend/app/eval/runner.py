@@ -2,6 +2,7 @@
 
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from app.eval import metrics
@@ -19,6 +20,7 @@ def score_output(
     # Judge every setup against the same ground truth: the passage the question came from.
     abstained = metrics.is_abstention(out.answer)
     g = metrics.groundedness(out.answer, [item.source_passage])
+    recall = 0.0 if abstained else metrics.token_recall(out.answer, item.reference_answer)
     cost = (
         out.prompt_tokens / 1000 * price_per_1k_prompt
         + out.completion_tokens / 1000 * price_per_1k_completion
@@ -28,6 +30,8 @@ def score_output(
         answer=out.answer,
         exact_match=metrics.exact_match(out.answer, item.reference_answer),
         f1=metrics.token_f1(out.answer, item.reference_answer),
+        recall=recall,
+        quality=recall,
         groundedness=g,
         hallucinated=not abstained and metrics.is_hallucinated(g),
         abstained=abstained,
@@ -44,6 +48,9 @@ def aggregate(system_name: str, scores: list[ItemScore]) -> EvalReport:
             hallucination_rate=0, avg_latency_s=0, p95_latency_s=0,
             total_cost_usd=0, items=[],
         )
+    # Item quality: the judge's verdict when there is one, else reference recall.
+    scores = [s.model_copy(update={"quality": s.judge if s.judge is not None else s.recall}) for s in scores]
+    judged = [s.judge for s in scores if s.judge is not None]
     latencies = sorted(s.latency_s for s in scores)
     p95 = latencies[min(n - 1, math.ceil(0.95 * n) - 1)]
     return EvalReport(
@@ -51,6 +58,10 @@ def aggregate(system_name: str, scores: list[ItemScore]) -> EvalReport:
         n=n,
         exact_match=sum(s.exact_match for s in scores) / n,
         f1=sum(s.f1 for s in scores) / n,
+        recall=sum(s.recall for s in scores) / n,
+        judge_accuracy=sum(judged) / len(judged) if judged else None,
+        quality=sum(s.quality for s in scores) / n,
+        quality_source="judge" if len(judged) == n else "recall",
         groundedness=sum(s.groundedness for s in scores) / n,
         hallucination_rate=sum(s.hallucinated for s in scores) / n,
         abstention_rate=sum(s.abstained for s in scores) / n,
@@ -67,12 +78,25 @@ def run_system(
     items: list[EvalItem],
     price_per_1k_prompt: float = 0.0,
     price_per_1k_completion: float = 0.0,
+    concurrency: int = 1,
+    on_item: Callable[[], None] | None = None,
 ) -> EvalReport:
-    scores = []
-    for item in items:
+    """Answer every item. concurrency > 1 overlaps network-bound LLM calls;
+    each call's latency is still measured on its own."""
+
+    def one(item: EvalItem) -> ItemScore:
         start = time.perf_counter()
         out = system(item.question)
         if not out.latency_s:
             out = out.model_copy(update={"latency_s": time.perf_counter() - start})
-        scores.append(score_output(item, out, price_per_1k_prompt, price_per_1k_completion))
+        score = score_output(item, out, price_per_1k_prompt, price_per_1k_completion)
+        if on_item:
+            on_item()
+        return score
+
+    if concurrency <= 1:
+        scores = [one(i) for i in items]
+    else:
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            scores = list(pool.map(one, items))  # map keeps item order
     return aggregate(name, scores)

@@ -4,6 +4,8 @@ each tied to the passage it came from."""
 import hashlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable
 
 from app.core.llm import LLMClient
 from app.eval.documents import split_passages
@@ -45,31 +47,51 @@ def _item_id(doc_id: str, question: str) -> str:
     return hashlib.sha1(f"{doc_id}|{question}".encode()).hexdigest()[:10]
 
 
+def count_passages(documents: list[Document]) -> int:
+    return sum(len(split_passages(d)) for d in documents)
+
+
 def generate_with_llm(
-    documents: list[Document], llm: LLMClient, per_passage: int = 2
+    documents: list[Document],
+    llm: LLMClient,
+    per_passage: int = 2,
+    concurrency: int = 1,
+    on_passage: Callable[[], None] | None = None,
 ) -> list[EvalItem]:
+    jobs = [(doc, passage) for doc in documents for passage in split_passages(doc)]
+
+    def ask(job: tuple[Document, Passage]) -> str:
+        reply = llm.chat(SYSTEM_PROMPT, _user_prompt(job[1], per_passage)).text
+        if on_passage:
+            on_passage()
+        return reply
+
+    if concurrency > 1:
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            replies = list(pool.map(ask, jobs))
+    else:
+        replies = [ask(j) for j in jobs]
+
     items: list[EvalItem] = []
     seen: set[str] = set()
-    for doc in documents:
-        for passage in split_passages(doc):
-            reply = llm.chat(SYSTEM_PROMPT, _user_prompt(passage, per_passage))
-            for qa in parse_qa_json(reply.text):
-                # Drop answers the passage does not support: bad eval items poison every score.
-                if qa["answer"].lower() not in passage.text.lower() and not _mostly_in(qa["answer"], passage.text):
-                    continue
-                item_id = _item_id(doc.id, qa["question"])
-                if item_id in seen:
-                    continue
-                seen.add(item_id)
-                items.append(
-                    EvalItem(
-                        id=item_id,
-                        doc_id=doc.id,
-                        question=qa["question"],
-                        reference_answer=qa["answer"],
-                        source_passage=passage.text,
-                    )
+    for (doc, passage), reply in zip(jobs, replies):
+        for qa in parse_qa_json(reply):
+            # Drop answers the passage does not support: bad eval items poison every score.
+            if qa["answer"].lower() not in passage.text.lower() and not _mostly_in(qa["answer"], passage.text):
+                continue
+            item_id = _item_id(doc.id, qa["question"])
+            if item_id in seen:
+                continue
+            seen.add(item_id)
+            items.append(
+                EvalItem(
+                    id=item_id,
+                    doc_id=doc.id,
+                    question=qa["question"],
+                    reference_answer=qa["answer"],
+                    source_passage=passage.text,
                 )
+            )
     return items
 
 

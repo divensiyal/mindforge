@@ -35,6 +35,9 @@ class ItemScore(BaseModel):
     answer: str = ""
     exact_match: float
     f1: float
+    recall: float = 0.0  # share of reference-answer words present in the answer
+    judge: float | None = None  # 1/0 from the LLM judge, None when not judged
+    quality: float = 0.0  # judge if available, else recall
     groundedness: float
     hallucinated: bool
     abstained: bool = False
@@ -47,6 +50,10 @@ class EvalReport(BaseModel):
     n: int
     exact_match: float
     f1: float
+    recall: float = 0.0
+    judge_accuracy: float | None = None
+    quality: float = 0.0  # the headline correctness number the recommender uses
+    quality_source: str = "recall"  # "judge" when every item was LLM-judged
     groundedness: float
     hallucination_rate: float
     abstention_rate: float = 0.0

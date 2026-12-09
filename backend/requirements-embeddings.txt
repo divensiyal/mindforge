@@ -1,2 +1,2 @@
-# Optional: real semantic embeddings (heavy; install where the model can download)
-sentence-transformers>=3.0
+# Real semantic embeddings for the API server (ONNX Runtime, no PyTorch)
+fastembed>=0.4

@@ -37,6 +37,19 @@ def token_f1(prediction: str, reference: str) -> float:
     return 2 * precision * recall / (precision + recall)
 
 
+def token_recall(prediction: str, reference: str) -> float:
+    """Share of the reference answer's words that appear in the prediction.
+
+    Real LLMs answer in full sentences ("Employees get 24 days of paid leave"),
+    which F1 punishes for being longer than the reference ("24 days"). Recall asks
+    the fairer question: did the answer contain the facts?"""
+    pred = Counter(normalize(prediction).split())
+    ref = Counter(normalize(reference).split())
+    if not ref:
+        return float(not pred)
+    return sum((pred & ref).values()) / sum(ref.values())
+
+
 def groundedness(answer: str, contexts: list[str]) -> float:
     """Share of the answer's content words that appear in the supplied context.
 

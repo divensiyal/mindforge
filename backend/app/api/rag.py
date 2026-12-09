@@ -8,7 +8,7 @@ from app.core.ratelimit import rate_limited
 from app.eval.schemas import Document, SystemOutput
 from app.rag.chunker import chunk_documents
 from app.rag.pipeline import RAGSystem
-from app.rag.retrievers import BM25Retriever, DenseRetriever, HashingEmbedder, HybridRetriever
+from app.rag.factory import make_retriever
 from app.rag.types import Retriever
 
 router = APIRouter(prefix="/rag", tags=["rag"])
@@ -18,11 +18,7 @@ _COLLECTIONS: dict[str, Retriever] = {}
 
 
 def build_retriever(kind: str) -> Retriever:
-    if kind == "bm25":
-        return BM25Retriever()
-    if kind == "dense":
-        return DenseRetriever(HashingEmbedder())
-    return HybridRetriever([BM25Retriever(), DenseRetriever(HashingEmbedder())])
+    return make_retriever(kind)
 
 
 class IndexRequest(BaseModel):

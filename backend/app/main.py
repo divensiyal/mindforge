@@ -5,14 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import compare as compare_api
+from app.api import documents as documents_api
 from app.api import eval as eval_api
 from app.api import rag as rag_api
 from app.core.llm import LLMError, client_from_env
+from app.rag.embeddings import embedder_info
 
 app = FastAPI(
     title="MindForge",
     description="Measure whether RAG, fine-tuning, or both is best for your data.",
-    version="0.4.0",
+    version="0.5.0",
 )
 
 app.add_middleware(
@@ -30,8 +32,15 @@ async def llm_error(_: Request, exc: LLMError) -> JSONResponse:
 app.include_router(eval_api.router)
 app.include_router(rag_api.router)
 app.include_router(compare_api.router)
+app.include_router(documents_api.router)
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "mindforge", "llm_configured": client_from_env() is not None}
+    return {
+        "status": "ok",
+        "service": "mindforge",
+        "version": app.version,
+        "llm_configured": client_from_env() is not None,
+        "embedder": embedder_info(),
+    }
