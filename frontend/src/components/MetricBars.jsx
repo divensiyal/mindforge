@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { label, ms, pct } from "../labels.js";
+import { label, ms, pct, qualityNote } from "../labels.js";
 
 // Small multiples: one mini bar chart per metric, one hue, the recommended setup in the darker step.
 function MetricChart({ title, note, rows, format, max, winner }) {
@@ -60,11 +60,11 @@ export default function MetricBars({ reports, retrieval, winner }) {
   return (
     <section className="panel">
       <h2>How each setup did</h2>
-      <div className="metrics-grid">
+      <div className="metrics-grid" role="group" aria-label="Metric charts; the full numbers are in the results table">
         <MetricChart
           title="Answer quality"
-          note="token F1, higher is better"
-          rows={rows((r) => r.f1, (r) => `Exact match ${pct(r.exact_match)}`)}
+          note={qualityNote(reports)}
+          rows={rows((r) => r.quality, (r) => `Recall ${pct(r.recall)} · F1 ${pct(r.f1)}`)}
           format={pct}
           max={1}
           winner={winner}

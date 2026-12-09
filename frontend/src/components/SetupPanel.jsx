@@ -28,7 +28,7 @@ export default function SetupPanel({ setups, setSetups, priorities, setPrioritie
           </label>
         ))}
         <p className="muted small">
-          Fine-tuned setups are trained on a GPU (see docs/TRAINING.md) and added through the API.
+          Fine-tuned setups need a GPU, so they run offline: see Fine-tuning benchmarks below.
         </p>
       </fieldset>
       <fieldset>

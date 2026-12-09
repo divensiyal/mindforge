@@ -7,7 +7,7 @@ export default function QuestionDrilldown({ items, reports, winner }) {
 
   const report = reports.find((r) => r.system_name === system) ?? reports[0];
   const scoreById = useMemo(() => Object.fromEntries(report.items.map((s) => [s.item_id, s])), [report]);
-  const rows = items.filter((i) => scoreById[i.id] && (!onlyMisses || scoreById[i.id].f1 < 1));
+  const rows = items.filter((i) => scoreById[i.id] && (!onlyMisses || scoreById[i.id].quality < 1));
 
   return (
     <section className="panel">
@@ -32,7 +32,13 @@ export default function QuestionDrilldown({ items, reports, winner }) {
       <ol className="questions">
         {rows.map((item) => {
           const s = scoreById[item.id];
-          const status = s.abstained ? "refused" : s.hallucinated ? "hallucinated" : s.f1 >= 1 ? "correct" : "partial";
+          const status = s.abstained
+            ? "refused"
+            : s.quality >= 1
+              ? "correct"
+              : s.hallucinated || s.judge === 0
+                ? "wrong"
+                : "partial";
           return (
             <li key={item.id} className={`q q-${status}`}>
               <p className="q-text">{item.question}</p>
@@ -43,8 +49,8 @@ export default function QuestionDrilldown({ items, reports, winner }) {
                 <dd>{s.answer || <em>(empty)</em>}</dd>
               </dl>
               <span className={`badge status-${status}`}>
-                {status === "correct" ? "✓ Correct" : status === "refused" ? "– Refused" : status === "hallucinated" ? "✕ Hallucinated" : "◐ Partial"}
-                {status === "partial" && ` · F1 ${Math.round(s.f1 * 100)}%`}
+                {{ correct: "✓ Correct", refused: "– Refused", wrong: s.hallucinated ? "✕ Hallucinated" : "✕ Wrong", partial: "◐ Partial" }[status]}
+                {status === "partial" && ` · recall ${Math.round(s.recall * 100)}%`}
               </span>
               <details>
                 <summary>Source passage ({item.doc_id})</summary>

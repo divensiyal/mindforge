@@ -12,8 +12,10 @@ export default function ResultsTable({ reports, retrieval, rec }) {
             <tr>
               <th scope="col">Setup</th>
               <th scope="col">Weighted score</th>
+              <th scope="col">Quality</th>
+              <th scope="col">Judge</th>
+              <th scope="col">Recall</th>
               <th scope="col">F1</th>
-              <th scope="col">Exact match</th>
               <th scope="col">Hallucination</th>
               <th scope="col">Refusal</th>
               <th scope="col">Avg latency</th>
@@ -31,8 +33,10 @@ export default function ResultsTable({ reports, retrieval, rec }) {
                     {r.system_name === rec.winner && <span className="badge good">Pick</span>}
                   </th>
                   <td>{(scoreOf[r.system_name] ?? 0).toFixed(2)}</td>
+                  <td>{pct(r.quality)}</td>
+                  <td>{pct(r.judge_accuracy)}</td>
+                  <td>{pct(r.recall)}</td>
                   <td>{pct(r.f1)}</td>
-                  <td>{pct(r.exact_match)}</td>
                   <td>{pct(r.hallucination_rate)}</td>
                   <td>{pct(r.abstention_rate)}</td>
                   <td>{ms(r.avg_latency_s)}</td>

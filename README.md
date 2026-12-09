@@ -6,20 +6,22 @@
 
 Teams usually guess between retrieval (RAG) and fine-tuning, then spend weeks and GPU money finding out. MindForge makes it a measurement:
 
-1. **Writes a test set from your documents.** An LLM generates question/answer pairs from each passage; answers the passage doesn't support are dropped.
-2. **Runs every setup on the same questions.** Base model, RAG with BM25 / dense / hybrid retrieval, and LoRA fine-tuned adapters (with or without RAG).
-3. **Scores them.** Token F1, exact match, hallucination rate (groundedness check), refusal rate, retrieval hit rate and MRR, latency (avg, p95) and cost.
-4. **Recommends one.** Metrics are weighted by your priorities, and a paired bootstrap test says whether the winner's lead is real or within noise.
+1. **Writes a test set from your documents** (PDF, TXT, Markdown). An LLM writes question/answer pairs per passage; answers the passage doesn't support are dropped.
+2. **Runs every setup on the same questions:** base model, RAG with BM25 / dense (bge-small) / hybrid retrieval, and LoRA fine-tuned adapters with or without RAG.
+3. **Grades them:** an LLM judge marks each answer correct or wrong (one batched call per question), plus hallucination rate, refusal rate, retrieval hit rate and MRR, latency (avg, p95) and cost.
+4. **Recommends one:** metrics are weighted by your priorities, and a paired bootstrap test says whether the winner's lead is real or within noise.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/divensiyal/mindforge/blob/main/notebooks/mindforge_finetune.ipynb) Fine-tune and benchmark on a free GPU.
 
 ## Status
 
-| Phase | What | State |
+| Area | What | State |
 |---|---|---|
-| 1 | Evaluation engine (synthetic Q&A, metrics, runner) | Done |
-| 2 | RAG pipeline (chunking, BM25 / dense / hybrid, retrieval eval) | Done |
-| 3 | LoRA fine-tuning (leak-free split, training script, adapter setup) | Done, GPU run pending |
-| 4 | Comparison engine, recommendation, React dashboard | Done |
-| 5 | Deployment (Docker, Render + Vercel, CI, rate limits, retries) | Config done, see [docs/DEPLOY.md](docs/DEPLOY.md) |
+| Evaluation | Synthetic Q&A, LLM judge, recall/F1, groundedness, refusals, paired bootstrap | Done |
+| RAG | Chunking, BM25 / dense (fastembed bge-small) / hybrid (RRF), retrieval eval | Done |
+| Fine-tuning | Leak-free split, paraphrase augmentation, LoRA training, 4-setup benchmark, Colab notebook | Done, tested in CI on a tiny model |
+| App | Background jobs with progress, PDF upload, React dashboard, benchmark viewer, results export | Done |
+| Ops | Docker (model baked in), Render + Vercel, CI (tests, build, container + training smoke tests), rate limits, retries | Done |
 
 ## Run it locally
 
@@ -27,7 +29,7 @@ Backend (Python 3.11+):
 
 ```bash
 cd backend
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt -r requirements-embeddings.txt
 uvicorn app.main:app --reload        # http://localhost:8000/docs
 pytest -q
 ```
@@ -61,19 +63,22 @@ Fine-tuning runs on a free GPU: see [docs/TRAINING.md](docs/TRAINING.md).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /health` | Status and whether an LLM is configured |
+| `GET /health` | Status, LLM configured, which embedder is live |
 | `GET /samples` | The sample handbook |
-| `POST /eval/generate` | Documents to a test set |
-| `POST /eval/score` | Score any setup's outputs |
+| `POST /documents/parse` | PDF / TXT / MD upload to plain text |
+| `POST /compare/jobs`, `GET /compare/jobs/{id}` | Background comparison with progress |
+| `POST /compare/run` | Same, synchronous (for scripts) |
+| `POST /compare/recommend` | Re-rank reports with new priorities |
+| `GET /benchmarks`, `GET /benchmarks/{id}` | Published fine-tuning benchmarks |
+| `POST /eval/generate`, `POST /eval/score` | Test-set generation and scoring |
 | `POST /rag/index`, `/rag/search`, `/rag/answer` | RAG collections |
-| `POST /compare/run` | Full comparison and recommendation |
-| `POST /compare/recommend` | Re-rank reports, e.g. adding a fine-tuned adapter scored on Colab |
 
 ## Design decisions
 
 - **Vendor-neutral.** One OpenAI-compatible client, so any provider or a local model works.
 - **Fair comparison.** Every setup is scored against the same source passage, and training questions never overlap test questions.
 - **Refusals aren't hallucinations.** "I don't know" is tracked as a refusal, not counted as made-up content.
+- **Judged, not string-matched.** Real models answer in full sentences, which F1 punishes; an LLM judge grades meaning, with word recall as the offline fallback.
 - **Noise isn't a winner.** Latency gaps under 5 ms and cost gaps under $0.0001 count as ties, and quality gaps are bootstrap-tested.
 
 ## Stack

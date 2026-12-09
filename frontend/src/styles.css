@@ -117,14 +117,14 @@ legend { font-weight: 600; margin-bottom: 8px; font-size: 14px; }
 .metric { margin: 0; }
 .metric figcaption { margin-bottom: 8px; font-size: 14px; }
 .bars { display: grid; gap: 2px; }
-.bar-row { position: relative; display: grid; grid-template-columns: 104px 1fr 56px; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; border-radius: 4px; }
+.bar-row { position: relative; display: grid; grid-template-columns: 128px 1fr 60px; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; border-radius: 4px; }
 .bar-row:hover { background: var(--page); }
 .bar-label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-track { height: 14px; border-left: 1px solid var(--baseline); }
 .bar { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; transition: width 0.3s ease; }
 .bar-win { background: var(--bar-win); }
 .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-.tooltip { position: absolute; z-index: 5; left: 112px; bottom: calc(100% + 4px); background: var(--ink); color: var(--surface); font-size: 12px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+.tooltip { position: absolute; z-index: 5; left: 136px; bottom: calc(100% + 4px); background: var(--ink); color: var(--surface); font-size: 12px; padding: 6px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -150,3 +150,20 @@ footer { margin-top: 32px; text-align: center; }
   .hero h1 { font-size: 26px; }
   .slider { grid-template-columns: 1fr 100px 28px; }
 }
+
+/* Progress, benchmarks, header actions */
+.progress { margin-top: 12px; max-width: 560px; }
+.progress-text { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.progress-track { height: 8px; background: var(--neutral-bg); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s ease; }
+
+.results .panel + .panel, .run-bar + .panel, .progress + .panel { margin-top: 16px; }
+.setup-grid > .panel { margin-top: 0; }
+.bench-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.bench-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; }
+.bench-list p { margin: 4px 0 0; }
+
+.rec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.small-btn { font-size: 13px; padding: 5px 10px; }
+.run-meta { margin: 0 0 10px; }
+.status-wrong { background: var(--bad-bg); color: var(--bad-ink); }

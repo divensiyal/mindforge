@@ -106,13 +106,23 @@ def recommend(reports: list[EvalReport], priorities: Priorities | None = None) -
     )
 
 
+DISPLAY = {
+    "base": "Base model", "rag-bm25": "RAG (BM25)", "rag-dense": "RAG (dense)", "rag-hybrid": "RAG (hybrid)",
+    "finetuned": "Fine-tuned (LoRA)", "finetuned+rag": "Fine-tuned + RAG",
+}
+
+
+def display(name: str) -> str:
+    return DISPLAY.get(name, name)
+
+
 def _how(r: EvalReport) -> str:
     return "graded correct by the LLM judge" if r.quality_source == "judge" else "contain the reference answer (word recall)"
 
 
 def _reasons(winner: EvalReport, reports: list[EvalReport], sig: Significance | None) -> list[str]:
     out = [
-        f"{winner.system_name}: {winner.quality:.0%} of answers {_how(winner)}, "
+        f"{display(winner.system_name)}: {winner.quality:.0%} of answers {_how(winner)}, "
         f"{winner.hallucination_rate:.0%} hallucinated, {winner.abstention_rate:.0%} refused."
     ]
     base = next((r for r in reports if r.system_name == "base" and r is not winner), None)
@@ -125,12 +135,12 @@ def _reasons(winner: EvalReport, reports: list[EvalReport], sig: Significance | 
     if sig:
         if sig.significant:
             out.append(
-                f"The quality lead over {sig.versus} is statistically real "
+                f"The quality lead over {display(sig.versus)} is statistically real "
                 f"({sig.quality_diff * 100:+.1f} points, 95% CI {sig.ci_low * 100:+.1f} to {sig.ci_high * 100:+.1f})."
             )
         else:
             out.append(
-                f"The quality gap to {sig.versus} is within noise (p = {sig.p_value:.2f}); "
+                f"The quality gap to {display(sig.versus)} is within noise (p = {sig.p_value:.2f}); "
                 "pick on cost and speed, or add more test questions."
             )
     if winner.n < 30:
