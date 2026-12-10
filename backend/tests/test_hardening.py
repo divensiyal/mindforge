@@ -36,7 +36,7 @@ def test_retries_rate_limits_with_backoff_and_retry_after():
     sleeps = []
     resp = _client([(429, {}), (429, {"retry-after": "7"}), (503, {})], sleeps).chat("s", "u")
     assert resp.text == "24 days" and resp.prompt_tokens == 10
-    assert sleeps == [1.0, 7.0, 4.0]  # backoff 1s, honours Retry-After, backoff 4s
+    assert sleeps == [2.0, 7.0, 8.0]  # backoff 2s, honours Retry-After, backoff 8s
 
 
 def test_retries_dropped_connections():

@@ -144,6 +144,12 @@ export default function App() {
         )}
       </div>
       {running && <Progress progress={progress} />}
+      {running && health?.llm_configured && (
+        <p className="muted small">
+          Live runs pace themselves to stay inside the free API's per-minute limits, so a full comparison takes about 3 to 5
+          minutes. You can leave this tab open.
+        </p>
+      )}
 
       <BenchmarksPanel onLoad={show} onError={setError} />
 

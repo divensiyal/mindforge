@@ -1,5 +1,6 @@
 """Run every candidate setup on the same questions and collect the evidence."""
 
+import math
 import os
 from pathlib import Path
 from typing import Callable
@@ -8,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.compare.reader import ExtractiveReader
 from app.compare.recommend import Priorities, Recommendation, recommend
-from app.core.llm import LLMClient, client_from_env
+from app.core.llm import CachingLLM, LLMClient, client_from_env
 from app.eval.generator import count_passages, generate_heuristic, generate_with_llm
 from app.eval.judge import judge_reports
 from app.eval.runner import run_system
@@ -69,6 +70,21 @@ class _Tracker:
             self.fn(self.stage, self.done, self.total, self.step, self.steps)
 
 
+def spread_across_documents(items: list[EvalItem], n: int) -> list[EvalItem]:
+    """Pick n items round-robin across documents, so a small test set still covers
+    every document instead of only the first one or two."""
+    by_doc: dict[str, list[EvalItem]] = {}
+    for it in items:
+        by_doc.setdefault(it.doc_id, []).append(it)
+    queues = list(by_doc.values())
+    picked: list[EvalItem] = []
+    while len(picked) < n and any(queues):
+        for q in queues:
+            if q and len(picked) < n:
+                picked.append(q.pop(0))
+    return picked
+
+
 def run_comparison(
     documents: list[Document],
     setups: list[str] | None = None,
@@ -92,16 +108,21 @@ def run_comparison(
     track = _Tracker(on_progress, steps=1 + len(setups) + int(use_judge))
     conc = _concurrency() if real_llm else 1
 
-    track.start("Writing test questions", count_passages(documents) if real_llm else 1)
+    n_passages = count_passages(documents)
+    track.start("Writing test questions", n_passages if real_llm else 1)
     if real_llm:
+        # Free-tier limits make every LLM call count: 12 questions keeps a full
+        # 4-setup run to a few minutes. Raise MINDFORGE_LIVE_QUESTIONS on a paid key.
+        max_items = min(max_items, int(os.getenv("MINDFORGE_LIVE_QUESTIONS", "12")))
+        # Ask for only as many questions per passage as the run will use (+50% for filtering).
+        per_passage = max(1, min(per_passage, math.ceil(1.5 * max_items / max(n_passages, 1))))
         items, gen = generate_with_llm(documents, real_llm, per_passage, conc, track.tick), "llm"
-        answerer, mode = real_llm, "llm"
-        max_items = min(max_items, int(os.getenv("MINDFORGE_MAX_ITEMS_LIVE", "20")))
+        answerer, mode = CachingLLM(real_llm), "llm"
     else:
         items, gen = generate_heuristic(documents, per_passage), "heuristic"
         answerer, mode = ExtractiveReader(), "demo"
         track.tick()
-    items = items[:max_items]
+    items = spread_across_documents(items, max_items)
     if not items:
         raise ValueError("could not generate any questions from these documents")
 

@@ -24,8 +24,8 @@ services:
         value: https://mindforge[a-z0-9-]*\.vercel\.app # production + preview URLs on Vercel
       - key: MINDFORGE_RATE_LIMIT_PER_HOUR
         value: "10"
-      - key: MINDFORGE_MAX_ITEMS_LIVE
-        value: "20"
+      - key: MINDFORGE_LIVE_QUESTIONS
+        value: "12"
       - key: MINDFORGE_LLM_CONCURRENCY
         value: "3"
       - key: MINDFORGE_EMBEDDER
