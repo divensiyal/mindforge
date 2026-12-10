@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -93,3 +95,16 @@ def test_llm_failure_becomes_502(monkeypatch):
     monkeypatch.setattr("app.api.eval.client_from_env", lambda: Broken())
     r = TestClient(app).post("/eval/generate", json={"documents": [{"id": "d", "text": "Some text here."}]})
     assert r.status_code == 502 and "bad key" in r.json()["detail"]
+
+
+def test_reasoning_effort_is_sent_only_when_set():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=OK_BODY)
+
+    for effort in (None, "low"):
+        OpenAICompatClient("https://fake/v1", "k", "m", reasoning_effort=effort,
+                           transport=httpx.MockTransport(handler)).chat("s", "u")
+    assert "reasoning_effort" not in seen[0] and seen[1]["reasoning_effort"] == "low"

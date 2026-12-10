@@ -39,12 +39,14 @@ class OpenAICompatClient:
         model: str,
         timeout: float = 60.0,
         max_retries: int = 5,
+        reasoning_effort: str | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.max_retries = max_retries
+        self.reasoning_effort = reasoning_effort  # e.g. "low" for gpt-oss: fewer hidden tokens, faster
         self._sleep = sleep
         self._http = httpx.Client(
             timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"}
@@ -64,6 +66,8 @@ class OpenAICompatClient:
             "temperature": 0.2,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+        if self.reasoning_effort:
+            payload["reasoning_effort"] = self.reasoning_effort
         last_error = ""
         for attempt in range(self.max_retries + 1):
             resp = None
@@ -95,4 +99,5 @@ def client_from_env() -> OpenAICompatClient | None:
     model = os.getenv("MINDFORGE_LLM_MODEL")
     if not (base_url and api_key and model):
         return None
-    return OpenAICompatClient(base_url, api_key, model)
+    effort = os.getenv("MINDFORGE_LLM_REASONING_EFFORT") or None
+    return OpenAICompatClient(base_url, api_key, model, reasoning_effort=effort)

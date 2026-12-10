@@ -15,7 +15,9 @@ services:
       - key: MINDFORGE_LLM_API_KEY
         sync: false # secret: entered in the Render dashboard, never committed
       - key: MINDFORGE_LLM_MODEL
-        sync: false
+        value: openai/gpt-oss-20b
+      - key: MINDFORGE_LLM_REASONING_EFFORT
+        value: low # gpt-oss thinks before answering; "low" keeps runs fast and inside free-tier token limits
       - key: MINDFORGE_CORS_ORIGINS
         sync: false # your Vercel URL, e.g. https://mindforge.vercel.app
       - key: MINDFORGE_RATE_LIMIT_PER_HOUR

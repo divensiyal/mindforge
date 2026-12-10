@@ -6,7 +6,7 @@ Fine-tuning needs a GPU, so it runs on Colab or Kaggle and the results are publi
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/divensiyal/mindforge/blob/main/notebooks/mindforge_finetune.ipynb)
 
-Set the runtime to **T4 GPU**, add `GROQ_API_KEY` and `GROQ_MODEL` as secrets, and run all cells. It writes
+Set the runtime to **T4 GPU**, add `GROQ_API_KEY` and `GROQ_MODEL` (value: `openai/gpt-oss-20b`) as secrets, and run all cells. It writes
 `data/benchmarks/<name>.json`. Commit that file and the dashboard lists it under **Fine-tuning benchmarks**.
 
 ## What the notebook runs
