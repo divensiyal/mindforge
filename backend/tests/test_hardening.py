@@ -108,3 +108,23 @@ def test_reasoning_effort_is_sent_only_when_set():
         OpenAICompatClient("https://fake/v1", "k", "m", reasoning_effort=effort,
                            transport=httpx.MockTransport(handler)).chat("s", "u")
     assert "reasoning_effort" not in seen[0] and seen[1]["reasoning_effort"] == "low"
+
+
+def test_cors_ignores_trailing_slash_and_supports_regex(monkeypatch):
+    import importlib
+
+    import app.main as main_mod
+
+    monkeypatch.setenv("MINDFORGE_CORS_ORIGINS", "https://mindforge.vercel.app/")
+    monkeypatch.setenv("MINDFORGE_CORS_ORIGIN_REGEX", r"https://mindforge[a-z0-9-]*\.vercel\.app")
+    fresh = importlib.reload(main_mod).app
+    c = TestClient(fresh)
+    ok = c.get("/health", headers={"Origin": "https://mindforge.vercel.app"})
+    preview = c.get("/health", headers={"Origin": "https://mindforge-abc123-diven.vercel.app"})
+    other = c.get("/health", headers={"Origin": "https://evil.example"})
+    assert ok.headers.get("access-control-allow-origin") == "https://mindforge.vercel.app"
+    assert preview.headers.get("access-control-allow-origin") == "https://mindforge-abc123-diven.vercel.app"
+    assert "access-control-allow-origin" not in other.headers
+    monkeypatch.delenv("MINDFORGE_CORS_ORIGINS")
+    monkeypatch.delenv("MINDFORGE_CORS_ORIGIN_REGEX")
+    importlib.reload(main_mod)

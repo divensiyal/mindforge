@@ -19,7 +19,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.getenv("MINDFORGE_CORS_ORIGINS", "*").split(",")],
+    # Browsers send the origin without a trailing slash, so normalise what was configured.
+    allow_origins=[o.strip().rstrip("/") for o in os.getenv("MINDFORGE_CORS_ORIGINS", "*").split(",") if o.strip()],
+    # e.g. https://mindforge[a-z0-9-]*\.vercel\.app to also allow Vercel preview deployments
+    allow_origin_regex=os.getenv("MINDFORGE_CORS_ORIGIN_REGEX") or None,
     allow_methods=["*"],
     allow_headers=["*"],
 )

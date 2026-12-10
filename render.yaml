@@ -20,6 +20,8 @@ services:
         value: low # gpt-oss thinks before answering; "low" keeps runs fast and inside free-tier token limits
       - key: MINDFORGE_CORS_ORIGINS
         sync: false # your Vercel URL, e.g. https://mindforge.vercel.app
+      - key: MINDFORGE_CORS_ORIGIN_REGEX
+        value: https://mindforge[a-z0-9-]*\.vercel\.app # production + preview URLs on Vercel
       - key: MINDFORGE_RATE_LIMIT_PER_HOUR
         value: "10"
       - key: MINDFORGE_MAX_ITEMS_LIVE

@@ -48,9 +48,23 @@ export default function App() {
   const skipRerank = useRef(false);
 
   useEffect(() => {
-    getHealth()
-      .then(setHealth)
-      .catch(() => setHealth({ status: "down" }));
+    // A sleeping free-tier server can fail the first request; retry for about a minute.
+    let cancelled = false;
+    (async () => {
+      for (let attempt = 0; attempt < 12 && !cancelled; attempt++) {
+        try {
+          const h = await getHealth();
+          if (!cancelled) setHealth(h);
+          return;
+        } catch {
+          await new Promise((r) => setTimeout(r, 5000));
+        }
+      }
+      if (!cancelled) setHealth({ status: "down" });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Moving a slider after a run re-ranks the same scores; it never reruns the models.
@@ -108,7 +122,8 @@ export default function App() {
       {!health && <p className="muted small">The free-tier API sleeps when idle and can take up to a minute to wake up.</p>}
       {backendDown && (
         <p className="error" role="alert">
-          Can't reach the API at {API_URL}. Start it with <code>uvicorn app.main:app</code> in <code>backend/</code>.
+          Can't reach the API at {API_URL}. Check that the Render service is Live and that this site's address is in
+          its <code>MINDFORGE_CORS_ORIGINS</code> setting.
         </p>
       )}
 
