@@ -38,10 +38,19 @@ class ComparisonResult(BaseModel):
     meta: dict = Field(default_factory=dict)
 
 
-def _prices() -> tuple[float, float]:
+# List prices (USD per 1K tokens) used when no MINDFORGE_PRICE_* is set, so the cost
+# column shows what a run would cost on a paid plan. Source: console.groq.com/docs/models, Dec 2026.
+KNOWN_PRICES = {
+    "openai/gpt-oss-20b": (0.00017, 0.00036),
+    "openai/gpt-oss-120b": (0.00033, 0.00071),
+}
+
+
+def _prices(model: str | None = None) -> tuple[float, float]:
+    default_in, default_out = KNOWN_PRICES.get(model or "", (0.0, 0.0))
     return (
-        float(os.getenv("MINDFORGE_PRICE_PROMPT_PER_1K", "0")),
-        float(os.getenv("MINDFORGE_PRICE_COMPLETION_PER_1K", "0")),
+        float(os.getenv("MINDFORGE_PRICE_PROMPT_PER_1K", default_in)),
+        float(os.getenv("MINDFORGE_PRICE_COMPLETION_PER_1K", default_out)),
     )
 
 
@@ -127,7 +136,7 @@ def run_comparison(
         raise ValueError("could not generate any questions from these documents")
 
     chunks = chunk_documents(documents, chunk_size, overlap)
-    p_in, p_out = _prices() if mode == "llm" else (0.0, 0.0)
+    p_in, p_out = _prices(getattr(real_llm, "model", None)) if mode == "llm" else (0.0, 0.0)
     reports: list[EvalReport] = []
     retrieval: dict[str, RetrievalReport] = {}
     for name in setups:

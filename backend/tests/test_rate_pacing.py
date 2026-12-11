@@ -129,3 +129,29 @@ def test_spread_across_documents_covers_every_document():
     picked = spread_across_documents(items, 6)
     assert [p.doc_id for p in picked] == ["a", "b", "c", "d", "a", "b"]
     assert len(spread_across_documents(items[:2], 10)) == 2
+
+
+def test_judged_hallucination_means_confidently_wrong():
+    from app.eval.runner import aggregate
+    from app.eval.schemas import ItemScore
+
+    def item(i, judge, grounded, abstained=False):
+        return ItemScore(item_id=str(i), exact_match=0, f1=0.2, recall=0.5, judge=judge, groundedness=grounded,
+                         hallucinated=grounded < 0.5, abstained=abstained, latency_s=0.1, cost_usd=0)
+
+    rep = aggregate("x", [item(1, 1.0, 0.2), item(2, 0.0, 0.9), item(3, 0.0, 0.0, abstained=True)])
+    flags = [s.hallucinated for s in rep.items]
+    assert flags == [False, True, False]  # correct paraphrase: no; wrong: yes; refusal: no
+    unjudged = aggregate("y", [item(1, None, 0.2)])
+    assert unjudged.items[0].hallucinated is True  # falls back to groundedness
+
+
+def test_known_model_prices_apply_unless_overridden(monkeypatch):
+    from app.compare.engine import _prices
+
+    monkeypatch.delenv("MINDFORGE_PRICE_PROMPT_PER_1K", raising=False)
+    monkeypatch.delenv("MINDFORGE_PRICE_COMPLETION_PER_1K", raising=False)
+    assert _prices("openai/gpt-oss-20b") == (0.00017, 0.00036)
+    assert _prices("unknown-model") == (0.0, 0.0)
+    monkeypatch.setenv("MINDFORGE_PRICE_PROMPT_PER_1K", "0.001")
+    assert _prices("openai/gpt-oss-20b")[0] == 0.001

@@ -49,7 +49,15 @@ def aggregate(system_name: str, scores: list[ItemScore]) -> EvalReport:
             total_cost_usd=0, items=[],
         )
     # Item quality: the judge's verdict when there is one, else reference recall.
-    scores = [s.model_copy(update={"quality": s.judge if s.judge is not None else s.recall}) for s in scores]
+    # Hallucination: once judged, "answered confidently and wrong" (the judge sees meaning,
+    # so a correct paraphrase is never flagged); unjudged, the word-overlap groundedness proxy.
+    scores = [
+        s.model_copy(update={
+            "quality": s.judge if s.judge is not None else s.recall,
+            "hallucinated": (not s.abstained and s.judge == 0) if s.judge is not None else s.hallucinated,
+        })
+        for s in scores
+    ]
     judged = [s.judge for s in scores if s.judge is not None]
     latencies = sorted(s.latency_s for s in scores)
     p95 = latencies[min(n - 1, math.ceil(0.95 * n) - 1)]
