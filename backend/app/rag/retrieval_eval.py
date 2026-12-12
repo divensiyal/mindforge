@@ -3,9 +3,12 @@ can be traced to retrieval or to generation."""
 
 from pydantic import BaseModel
 
-from app.eval.metrics import normalize
+from app.eval.metrics import token_recall
 from app.eval.schemas import EvalItem
 from app.rag.types import Retriever
+
+
+HIT_RECALL = 0.8  # a chunk "contains" the answer if it has >= 80% of the answer's words
 
 
 class RetrievalReport(BaseModel):
@@ -16,11 +19,11 @@ class RetrievalReport(BaseModel):
 
 
 def evaluate_retriever(retriever: Retriever, items: list[EvalItem], k: int = 4) -> RetrievalReport:
+    items = [i for i in items if i.answerable]  # trap questions have no passage to find
     hits, rr_sum = 0, 0.0
     for item in items:
-        answer = normalize(item.reference_answer)
         for rank, (chunk, _) in enumerate(retriever.search(item.question, k), start=1):
-            if answer and answer in normalize(chunk.text):
+            if item.reference_answer and token_recall(chunk.text, item.reference_answer) >= HIT_RECALL:
                 hits += 1
                 rr_sum += 1.0 / rank
                 break

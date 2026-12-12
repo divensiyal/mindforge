@@ -13,6 +13,7 @@ from app.core.llm import LLMResponse
 from app.eval import metrics
 from app.eval.generator import SYSTEM_PROMPT
 from app.eval.judge import JUDGE_SYSTEM, judge_item, parse_grades
+from app.eval.unanswerable import UNANSWERABLE_SYSTEM
 from app.eval.runner import aggregate
 from app.eval.schemas import EvalItem, ItemScore
 from app.main import app
@@ -42,6 +43,14 @@ class FakeLiveLLM:
                     qa.append({"question": "Fill in the blank: " + sent.replace(m.group(1), "_____", 1),
                                "answer": m.group(1)})
             return LLMResponse(text=json.dumps(qa[:3]))
+        if system == UNANSWERABLE_SYSTEM:
+            self.calls["traps"] = self.calls.get("traps", 0) + 1
+            return LLMResponse(text=json.dumps([
+                {"question": "How many days of leave do Orion contractors get?", "doc_id": "leave-and-benefits", "why": "no contractors"},
+                {"question": "What is the parking reimbursement rate for electric scooters?", "doc_id": "travel-and-expenses", "why": "not covered"},
+                {"question": "Which cafeteria vendor serves the Pune office on Fridays?", "doc_id": "x", "why": "no cafeteria"},
+                {"question": "Employees receive how many days of paid leave each year?", "doc_id": "leave-and-benefits", "why": "fake"},
+            ]))
         if system == JUDGE_SYSTEM:
             self.calls["judge"] += 1
             ref = re.search(r"Reference answer: (.*)", user).group(1).strip().lower()
@@ -101,12 +110,19 @@ def test_live_mode_end_to_end_with_judge_and_progress():
     by = {r.system_name: r for r in result.reports}
     # Full-sentence answers: F1 is low, but judge-based quality sees they're right.
     assert by["rag-bm25"].quality_source == "judge"
-    assert by["rag-bm25"].quality > 0.8 > by["rag-bm25"].f1
-    assert by["base"].quality == 0.0 and by["base"].abstention_rate == 1.0
+    assert by["rag-bm25"].answerable_quality > 0.8 > by["rag-bm25"].f1
+    assert by["base"].answerable_quality == 0.0 and by["base"].abstention_rate == 1.0
+    # Trap questions: the base model refuses (correct); the naive fake RAG answerer quotes the
+    # nearest sentence instead, and the diagnosis calls that out as an invented answer.
+    assert by["base"].correct_refusal_rate == 1.0
+    assert by["rag-bm25"].diagnosis.get("invented_answer", 0) >= 1
+    assert llm.calls["traps"] == 1 and 2 <= by["base"].unanswerable_n <= 3
     assert by["rag-bm25"].total_cost_usd == 0.0  # no prices configured
     assert 0 < llm.calls["judge"] <= len(result.items)  # questions where every setup refused need no call
     steps = {e[3] for e in events}
-    assert steps == {1, 2, 3, 4, 5, 6} and events[-1][0] == "Grading answers"
+    # questions, trap questions, retrieval tuning, 4 setups, grading
+    assert steps == set(range(1, 9)) and events[-1][0] == "Grading answers"
+    assert [e[0] for e in events if e[1] == 0][:3] == ["Writing test questions", "Writing trap questions", "Tuning retrieval"]
     assert events[-1][1] == events[-1][2]  # last stage completed
 
 
@@ -150,7 +166,7 @@ def test_jobs_api_runs_in_background_and_reports_progress():
         time.sleep(0.05)
     assert job["status"] == "done", job.get("error")
     assert job["result"]["recommendation"]["winner"] == "rag-bm25"
-    assert job["progress"]["step"] == job["progress"]["steps"] == 3
+    assert job["progress"]["step"] == job["progress"]["steps"] == 5  # questions, traps, tuning, 2 setups
     assert c.get("/compare/jobs/nope").status_code == 404
     assert c.post("/compare/jobs", json={**body, "setups": []}).status_code == 422
 

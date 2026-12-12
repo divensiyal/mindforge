@@ -66,7 +66,11 @@ def groundedness(answer: str, contexts: list[str]) -> float:
     return hits / len(words)
 
 
-_ABSTAIN = ("dont know", "do not know", "not in context", "cannot answer", "cant answer", "unknown")
+_ABSTAIN = (
+    "dont know", "do not know", "not in context", "cannot answer", "cant answer", "unknown",
+    "does not contain", "doesnt contain", "not mentioned", "no information", "not provided in",
+    "not specified in", "not stated in", "cannot be determined", "unable to answer",
+)
 
 
 def is_abstention(answer: str) -> bool:

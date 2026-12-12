@@ -112,6 +112,15 @@ DISPLAY = {
 }
 
 
+FAILURE_TEXT = {
+    "retrieval_miss": "retrieval missing the right passage",
+    "generation_error": "the model misreading a passage it was given",
+    "unneeded_refusal": "refusing when the answer was in the context",
+    "knowledge_gap": "not knowing the fact (no retrieval)",
+    "invented_answer": "inventing answers to trap questions",
+}
+
+
 def display(name: str) -> str:
     return DISPLAY.get(name, name)
 
@@ -132,6 +141,17 @@ def _reasons(winner: EvalReport, reports: list[EvalReport], sig: Significance | 
             f"hallucinations {base.hallucination_rate:.0%} -> {winner.hallucination_rate:.0%}, "
             f"refusals {base.abstention_rate:.0%} -> {winner.abstention_rate:.0%}."
         )
+    if winner.unanswerable_n:
+        traps = f"On {winner.unanswerable_n} trap questions the documents can't answer, {display(winner.system_name)} " \
+                f"said \"I don't know\" {winner.correct_refusal_rate:.0%} of the time"
+        worst = min((r for r in reports if r.correct_refusal_rate is not None), key=lambda r: r.correct_refusal_rate)
+        if worst is not winner and (worst.correct_refusal_rate or 0) < (winner.correct_refusal_rate or 0):
+            traps += f"; {display(worst.system_name)} invented answers {1 - worst.correct_refusal_rate:.0%} of the time"
+        out.append(traps + ".")
+    failures = {k: v for k, v in winner.diagnosis.items() if k not in ("correct", "correct_refusal")}
+    if failures:
+        top, count = max(failures.items(), key=lambda kv: kv[1])
+        out.append(f"Its most common failure is {FAILURE_TEXT.get(top, top)} ({count} of {winner.n} questions).")
     if sig:
         if sig.significant:
             out.append(

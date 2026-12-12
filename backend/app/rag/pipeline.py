@@ -11,7 +11,10 @@ RAG_SYSTEM = (
     "Answer the question using ONLY the context. Reply with a short answer (a phrase or one "
     "sentence). If the context does not contain the answer, reply exactly: I don't know."
 )
-BASE_SYSTEM = "Answer the question with a short answer (a phrase or one sentence)."
+BASE_SYSTEM = (
+    "Answer the question with a short answer (a phrase or one sentence). "
+    "If you do not know the answer, reply exactly: I don't know."
+)
 
 
 def _estimate_tokens(text: str) -> int:

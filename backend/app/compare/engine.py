@@ -12,6 +12,9 @@ from app.compare.recommend import Priorities, Recommendation, recommend
 from app.core.llm import CachingLLM, LLMClient, client_from_env
 from app.eval.generator import count_passages, generate_heuristic, generate_with_llm
 from app.eval.judge import judge_reports
+from app.eval.unanswerable import generate_unanswerable_heuristic, generate_unanswerable_llm
+from app.finetune.dataset import drop_leaks
+from app.rag.tuner import TuningReport, grid_size, tune
 from app.eval.runner import run_system
 from app.eval.schemas import Document, EvalItem, EvalReport
 from app.rag.chunker import chunk_documents
@@ -35,6 +38,8 @@ class ComparisonResult(BaseModel):
     reports: list[EvalReport]
     retrieval: dict[str, RetrievalReport]
     recommendation: Recommendation
+    tuning: TuningReport | None = None
+    setup_config: dict[str, dict] = Field(default_factory=dict)  # chunk_size / k used per RAG setup
     meta: dict = Field(default_factory=dict)
 
 
@@ -94,6 +99,9 @@ def spread_across_documents(items: list[EvalItem], n: int) -> list[EvalItem]:
     return picked
 
 
+TRAP_FRACTION = 0.25  # trap questions per answerable test question
+
+
 def run_comparison(
     documents: list[Document],
     setups: list[str] | None = None,
@@ -105,6 +113,8 @@ def run_comparison(
     overlap: int = 15,
     llm: LLMClient | None = None,
     judge: bool = True,
+    tune_retrieval: bool = True,
+    unanswerable: bool = True,
     on_progress: ProgressFn | None = None,
 ) -> ComparisonResult:
     setups = setups or SETUPS
@@ -114,50 +124,86 @@ def run_comparison(
 
     real_llm = llm or client_from_env()
     use_judge = bool(real_llm) and judge
-    track = _Tracker(on_progress, steps=1 + len(setups) + int(use_judge))
+    rag_kinds = list(dict.fromkeys(s.split("-", 1)[1] for s in setups if s.startswith("rag-")))
+    do_tune = tune_retrieval and bool(rag_kinds)
+    track = _Tracker(on_progress, steps=1 + int(unanswerable) + int(do_tune) + len(setups) + int(use_judge))
     conc = _concurrency() if real_llm else 1
 
+    # 1. Answerable questions. Generate extra: the surplus becomes the tuning (dev) set.
     n_passages = count_passages(documents)
     track.start("Writing test questions", n_passages if real_llm else 1)
     if real_llm:
         # Free-tier limits make every LLM call count: 12 questions keeps a full
         # 4-setup run to a few minutes. Raise MINDFORGE_LIVE_QUESTIONS on a paid key.
         max_items = min(max_items, int(os.getenv("MINDFORGE_LIVE_QUESTIONS", "12")))
-        # Ask for only as many questions per passage as the run will use (+50% for filtering).
-        per_passage = max(1, min(per_passage, math.ceil(1.5 * max_items / max(n_passages, 1))))
+        want = (2.0 if do_tune else 1.5) * max_items
+        per_passage = max(1, min(per_passage, math.ceil(want / max(n_passages, 1))))
         items, gen = generate_with_llm(documents, real_llm, per_passage, conc, track.tick), "llm"
         answerer, mode = CachingLLM(real_llm), "llm"
     else:
         items, gen = generate_heuristic(documents, per_passage), "heuristic"
         answerer, mode = ExtractiveReader(), "demo"
         track.tick()
-    items = spread_across_documents(items, max_items)
-    if not items:
+    n_test = min(max_items, math.ceil(0.6 * len(items))) if do_tune else max_items
+    test = spread_across_documents(items, n_test)
+    if not test:
         raise ValueError("could not generate any questions from these documents")
+    test_ids = {i.id for i in test}
+    dev = drop_leaks([i for i in items if i.id not in test_ids], test)  # never tune on test questions
 
-    chunks = chunk_documents(documents, chunk_size, overlap)
+    # 2. Trap questions the documents can't answer.
+    traps: list[EvalItem] = []
+    if unanswerable:
+        n_traps = max(2, round(len(test) * TRAP_FRACTION))
+        track.start("Writing trap questions", 1)
+        if real_llm:
+            traps = generate_unanswerable_llm(documents, real_llm, n_traps, avoid=[i.question for i in items])
+        else:
+            traps = generate_unanswerable_heuristic(dev + test, n_traps)
+        track.tick()
+    eval_items = test + traps
+
+    # 3. Tune chunk size and k per retriever on the dev set (no LLM calls).
+    tuning = None
+    if do_tune:
+        track.start("Tuning retrieval", grid_size(rag_kinds))
+        tuning = tune(documents, rag_kinds, dev, chunk_size, k, on_point=track.tick)
+        if tuning.skipped_reason:
+            track.done = track.total
+            track._emit()
+
+    # 4. Run every setup on the same questions.
     p_in, p_out = _prices(getattr(real_llm, "model", None)) if mode == "llm" else (0.0, 0.0)
+    chunk_cache: dict[int, list] = {}
     reports: list[EvalReport] = []
     retrieval: dict[str, RetrievalReport] = {}
+    setup_config: dict[str, dict] = {}
     for name in setups:
-        track.start(f"Running {name}", len(items))
+        track.start(f"Running {name}", len(eval_items))
         if name == "base":
             system = BaseSystem(answerer)
         else:
-            r = make_retriever(name.split("-", 1)[1])
-            r.index(chunks)
-            retrieval[name] = evaluate_retriever(r, items, k)
-            system = RAGSystem(r, answerer, k)
-        reports.append(run_system(name, system, items, p_in, p_out, conc, track.tick))
+            kind = name.split("-", 1)[1]
+            cs, kk = tuning.config_for(kind) if tuning else (chunk_size, k)
+            ov = overlap if cs == chunk_size else cs // 4
+            if cs not in chunk_cache:
+                chunk_cache[cs] = chunk_documents(documents, cs, ov)
+            r = make_retriever(kind)
+            r.index(chunk_cache[cs])
+            retrieval[name] = evaluate_retriever(r, eval_items, kk)
+            setup_config[name] = {"chunk_size": cs, "k": kk, "tuned": bool(tuning and kind in tuning.retrievers)}
+            system = RAGSystem(r, answerer, kk)
+        reports.append(run_system(name, system, eval_items, p_in, p_out, conc, track.tick))
 
+    # 5. Grade with the LLM judge (answerable questions only; traps are graded by refusal).
     if use_judge:
-        track.start("Grading answers", len(items))
-        reports = judge_reports(real_llm, items, reports, conc, track.tick)
+        track.start("Grading answers", len(test))
+        reports = judge_reports(real_llm, eval_items, reports, conc, track.tick)
 
     return ComparisonResult(
         mode=mode, generation_method=gen, judged=use_judge, embedder=embedder_info()["name"],
-        items=items, reports=reports, retrieval=retrieval,
-        recommendation=recommend(reports, priorities),
+        items=eval_items, reports=reports, retrieval=retrieval,
+        recommendation=recommend(reports, priorities), tuning=tuning, setup_config=setup_config,
     )
 
 

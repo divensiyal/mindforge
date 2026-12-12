@@ -68,6 +68,8 @@ def judge_reports(
     on_item: Callable[[], None] | None = None,
 ) -> list[EvalReport]:
     by_report = [{s.item_id: s for s in r.items} for r in reports]
+    # Trap questions (answerable=False) are graded by whether the setup refused; no judge call.
+    items = [i for i in items if i.answerable]
 
     def grade(item: EvalItem) -> list[float | None]:
         answers = [m[item.id].answer if item.id in m else "" for m in by_report]
