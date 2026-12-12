@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { API_URL, getHealth, rerank, runJob } from "./api.js";
 import BenchmarksPanel from "./components/BenchmarksPanel.jsx";
+import CostProjection from "./components/CostProjection.jsx";
+import DeployPanel from "./components/DeployPanel.jsx";
+import DiagnosisTable from "./components/DiagnosisTable.jsx";
+import TuningPanel from "./components/TuningPanel.jsx";
 import DocumentsPanel from "./components/DocumentsPanel.jsx";
 import MetricBars from "./components/MetricBars.jsx";
 import QuestionDrilldown from "./components/QuestionDrilldown.jsx";
@@ -110,8 +114,9 @@ export default function App() {
           <p className="eyebrow">MindForge</p>
           <h1>RAG or fine-tuning? Measure it.</h1>
           <p className="lede">
-            Add your documents. MindForge writes a test set from them, runs every setup on the same questions, grades
-            accuracy, hallucinations, latency and cost, and tells you which to ship, with the statistics to back it.
+            Add your documents. MindForge writes a test set from them, including trap questions they can't answer, runs
+            every setup on the same questions, diagnoses why each answer failed, and tells you which to ship, with the
+            statistics to back it. Then deploy the winner as an API in one click.
           </p>
         </div>
         <span className={`status-pill ${backendDown ? "down" : health?.llm_configured ? "llm" : "demo"}`}>
@@ -156,8 +161,13 @@ export default function App() {
       {result && rec && (
         <div ref={resultsRef} className="results">
           <RecommendationCard result={result} rec={rec} />
-          <MetricBars reports={result.reports} retrieval={result.retrieval} winner={rec.winner} />
+          <MetricBars reports={result.reports} retrieval={result.retrieval} winner={rec.winner}
+            setupConfig={result.setup_config} />
+          <DiagnosisTable reports={result.reports} winner={rec.winner} />
+          {result.tuning && <TuningPanel key={JSON.stringify(Object.keys(result.tuning.retrievers || {}))} tuning={result.tuning} />}
           <ResultsTable reports={result.reports} retrieval={result.retrieval} rec={rec} />
+          <CostProjection reports={result.reports} winner={rec.winner} />
+          <DeployPanel key={rec.winner + result.items.length} winner={rec.winner} docs={docs} setupConfig={result.setup_config} />
           <QuestionDrilldown key={JSON.stringify(result.reports.map((r) => r.system_name)) + result.items.length}
             items={result.items} reports={result.reports} winner={result.recommendation.winner} />
         </div>

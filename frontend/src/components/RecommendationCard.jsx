@@ -1,13 +1,24 @@
+import { markdownReport } from "../api.js";
 import { label } from "../labels.js";
 
-function download(result, rec) {
-  const blob = new Blob([JSON.stringify({ ...result, recommendation: rec }, null, 1)], { type: "application/json" });
+function save(content, type, ext) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `mindforge-results-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = `mindforge-report-${new Date().toISOString().slice(0, 10)}.${ext}`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+const download = (result, rec) =>
+  save(JSON.stringify({ ...result, recommendation: rec }, null, 1), "application/json", "json");
+
+const downloadMarkdown = async (result, rec) => {
+  try {
+    save(await markdownReport({ ...result, recommendation: rec }), "text/markdown", "md");
+  } catch {
+    /* the JSON download still works */
+  }
+};
 
 export default function RecommendationCard({ result, rec }) {
   const sig = rec.significance;
@@ -16,9 +27,14 @@ export default function RecommendationCard({ result, rec }) {
     <section className="panel recommendation" aria-live="polite">
       <div className="rec-head">
         <p className="eyebrow">{result.mode === "benchmark" ? meta.title || "Benchmark" : "Recommendation"}</p>
-        <button className="secondary small-btn" onClick={() => download(result, rec)}>
-          Download results
-        </button>
+        <span className="row">
+          <button className="secondary small-btn" onClick={() => downloadMarkdown(result, rec)}>
+            Report (.md)
+          </button>
+          <button className="secondary small-btn" onClick={() => download(result, rec)}>
+            Data (.json)
+          </button>
+        </span>
       </div>
       <h2 className="winner">Use {label(rec.winner)}</h2>
       <ul className="reasons">

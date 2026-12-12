@@ -2,9 +2,11 @@ import { useState } from "react";
 import { label, ms, pct, qualityNote } from "../labels.js";
 
 // Small multiples: one mini bar chart per metric, one hue, the recommended setup in the darker step.
+// Optional r.ci = [low, high] draws a 95% confidence whisker over the bar.
 function MetricChart({ title, note, rows, format, max, winner }) {
   const [hover, setHover] = useState(null);
   const scale = max ?? Math.max(...rows.map((r) => r.value), 1e-9);
+  const pos = (v) => `${Math.max(0, Math.min(1, v / scale)) * 100}%`;
   return (
     <figure className="metric">
       <figcaption>
@@ -22,10 +24,14 @@ function MetricChart({ title, note, rows, format, max, winner }) {
           >
             <span className="bar-label">{label(r.name)}</span>
             <span className="bar-track">
-              <span
-                className={`bar ${r.name === winner ? "bar-win" : ""}`}
-                style={{ width: `${Math.max(0, Math.min(1, r.value / scale)) * 100}%` }}
-              />
+              <span className={`bar ${r.name === winner ? "bar-win" : ""}`} style={{ width: pos(r.value) }} />
+              {r.ci?.length === 2 && (
+                <span
+                  className="whisker"
+                  style={{ left: pos(r.ci[0]), width: `calc(${pos(r.ci[1])} - ${pos(r.ci[0])})` }}
+                  aria-hidden="true"
+                />
+              )}
             </span>
             <span className="bar-value">{format(r.value)}</span>
             {hover === r.name && (
@@ -33,6 +39,12 @@ function MetricChart({ title, note, rows, format, max, winner }) {
                 <strong>{label(r.name)}</strong>
                 <br />
                 {title}: {format(r.value)}
+                {r.ci?.length === 2 && (
+                  <>
+                    <br />
+                    95% CI {format(r.ci[0])} to {format(r.ci[1])}
+                  </>
+                )}
                 {r.extra && (
                   <>
                     <br />
@@ -48,14 +60,15 @@ function MetricChart({ title, note, rows, format, max, winner }) {
   );
 }
 
-export default function MetricBars({ reports, retrieval, winner }) {
-  const rows = (fn, extra) =>
-    reports.map((r) => ({ name: r.system_name, value: fn(r), extra: extra?.(r) }));
+export default function MetricBars({ reports, retrieval, winner, setupConfig = {} }) {
+  const rows = (fn, extra, ci) =>
+    reports.map((r) => ({ name: r.system_name, value: fn(r), extra: extra?.(r), ci: ci?.(r) }));
   const retrievalRows = Object.entries(retrieval).map(([name, rr]) => ({
     name,
     value: rr.hit_rate,
-    extra: `MRR ${rr.mrr.toFixed(2)} at k = ${rr.k}`,
+    extra: `MRR ${rr.mrr.toFixed(2)} · k = ${rr.k}${setupConfig[name] ? ` · ${setupConfig[name].chunk_size}-word chunks` : ""}`,
   }));
+  const hasTraps = reports.some((r) => r.unanswerable_n > 0);
 
   return (
     <section className="panel">
@@ -63,23 +76,40 @@ export default function MetricBars({ reports, retrieval, winner }) {
       <div className="metrics-grid" role="group" aria-label="Metric charts; the full numbers are in the results table">
         <MetricChart
           title="Answer quality"
-          note={qualityNote(reports)}
-          rows={rows((r) => r.quality, (r) => `Recall ${pct(r.recall)} · F1 ${pct(r.f1)}`)}
+          note={`${qualityNote(reports)} · whisker = 95% CI`}
+          rows={rows(
+            (r) => r.quality,
+            (r) => `Answerable questions ${pct(r.answerable_quality)}`,
+            (r) => r.quality_ci
+          )}
           format={pct}
           max={1}
           winner={winner}
         />
+        {hasTraps && (
+          <MetricChart
+            title="Trap refusals"
+            note="said “I don't know” to questions the documents can't answer"
+            rows={rows(
+              (r) => r.correct_refusal_rate ?? 0,
+              (r) => `${Math.round((r.correct_refusal_rate ?? 0) * r.unanswerable_n)} of ${r.unanswerable_n} trap questions`
+            )}
+            format={pct}
+            max={1}
+            winner={winner}
+          />
+        )}
         <MetricChart
           title="Hallucination rate"
-          note="lower is better"
+          note="confidently wrong, lower is better"
           rows={rows((r) => r.hallucination_rate, (r) => `Groundedness ${pct(r.groundedness)}`)}
           format={pct}
           max={1}
           winner={winner}
         />
         <MetricChart
-          title="Refusal rate"
-          note="said “I don't know”"
+          title="Unneeded refusals"
+          note="said “I don't know” when the answer existed"
           rows={rows((r) => r.abstention_rate)}
           format={pct}
           max={1}

@@ -12,12 +12,13 @@ export default function ResultsTable({ reports, retrieval, rec }) {
             <tr>
               <th scope="col">Setup</th>
               <th scope="col">Weighted score</th>
-              <th scope="col">Quality</th>
-              <th scope="col">Judge</th>
+              <th scope="col">Quality (95% CI)</th>
+              <th scope="col">Answerable</th>
+              <th scope="col">Trap refusals</th>
               <th scope="col">Recall</th>
               <th scope="col">F1</th>
               <th scope="col">Hallucination</th>
-              <th scope="col">Refusal</th>
+              <th scope="col">Unneeded refusals</th>
               <th scope="col">Avg latency</th>
               <th scope="col">Cost</th>
               <th scope="col">Retrieval hit / MRR</th>
@@ -33,8 +34,14 @@ export default function ResultsTable({ reports, retrieval, rec }) {
                     {r.system_name === rec.winner && <span className="badge good">Pick</span>}
                   </th>
                   <td>{(scoreOf[r.system_name] ?? 0).toFixed(2)}</td>
-                  <td>{pct(r.quality)}</td>
-                  <td>{pct(r.judge_accuracy)}</td>
+                  <td>
+                    {pct(r.quality)}
+                    {r.quality_ci?.length === 2 && (
+                      <span className="muted small"> ({pct(r.quality_ci[0])}–{pct(r.quality_ci[1])})</span>
+                    )}
+                  </td>
+                  <td>{pct(r.answerable_quality)}</td>
+                  <td>{r.unanswerable_n ? pct(r.correct_refusal_rate) : "-"}</td>
                   <td>{pct(r.recall)}</td>
                   <td>{pct(r.f1)}</td>
                   <td>{pct(r.hallucination_rate)}</td>

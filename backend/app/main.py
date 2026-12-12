@@ -15,7 +15,7 @@ from app.rag.embeddings import embedder_info
 app = FastAPI(
     title="MindForge",
     description="Measure whether RAG, fine-tuning, or both is best for your data.",
-    version="0.6.1",
+    version="0.7.0",
 )
 
 app.add_middleware(

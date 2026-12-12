@@ -167,3 +167,37 @@ footer { margin-top: 32px; text-align: center; }
 .small-btn { font-size: 13px; padding: 5px 10px; }
 .run-meta { margin: 0 0 10px; }
 .status-wrong { background: var(--bad-bg); color: var(--bad-ink); }
+
+/* Confidence whiskers on bars */
+.bar-track { position: relative; }
+.whisker { position: absolute; top: 50%; height: 0; border-top: 1.5px solid var(--ink); opacity: 0.55; }
+.whisker::before, .whisker::after { content: ""; position: absolute; top: -5px; height: 8px; border-left: 1.5px solid var(--ink); }
+.whisker::before { left: 0; }
+.whisker::after { right: 0; }
+
+/* Heat tables: one hue, shade = share, counts printed in every cell */
+.heat-table td.heat { text-align: center; background: color-mix(in srgb, var(--bar-win) var(--mix), var(--surface)); }
+.heat-table td.heat-strong { color: #ffffff; font-weight: 600; }
+.heat-table .group-head { text-align: center; border-bottom: 1px solid var(--baseline); }
+.heat-table .group-start { border-left: 2px solid var(--baseline); }
+.heat-table th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.tuning-grid td.is-best { outline: 2px solid var(--ink); outline-offset: -3px; }
+.best-tag { font-size: 11px; }
+caption { caption-side: top; text-align: left; padding: 0 0 6px; }
+.is-active { border-color: var(--accent); color: var(--accent); }
+
+/* Deploy + chat */
+.code-row { display: flex; gap: 8px; align-items: flex-start; }
+.code { flex: 1; margin: 0; padding: 10px 12px; background: var(--page); border: 1px solid var(--hairline); border-radius: 8px;
+  font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+.chat { display: grid; gap: 10px; margin: 12px 0; }
+.chat-q { margin: 0; font-weight: 600; }
+.chat-a p { margin: 4px 0; }
+.sources { margin: 6px 0 0; padding-left: 20px; font-size: 13px; display: grid; gap: 4px; }
+.text-input { flex: 1; min-width: 220px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--baseline); border-radius: 8px; padding: 9px 12px; }
+.num-input { width: 110px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--baseline); border-radius: 8px; padding: 5px 8px; }
+.q .badge + .muted { margin-left: 6px; }
+@media (prefers-color-scheme: dark) {
+  .heat-table td.heat-strong { color: #0b0b0b; }
+}
+.heat-table thead th:not(:first-child) { text-align: center; }

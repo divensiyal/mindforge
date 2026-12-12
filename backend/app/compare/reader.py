@@ -13,6 +13,12 @@ from app.core.llm import LLMResponse
 
 BLANK = "_____"
 _WORD = re.compile(r"\w+")
+_STOP = {"the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "is", "are", "be", "what", "how", "who",
+         "which", "when", "does", "do", "i", "my", "must", "can", "it", "its", "this", "that", "with", "by", "at"}
+
+
+def _content(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.lower()) if w not in _STOP and len(w) > 1}
 
 
 def _blank_pattern(template: str) -> re.Pattern | None:
@@ -39,9 +45,12 @@ class ExtractiveReader:
             match = pattern.search(context)
             return LLMResponse(text=match.group(1).strip() if match else "I don't know")
 
-        q = set(_WORD.findall(question.lower()))
+        q = _content(question)
         sentences = [s for s in re.split(r"(?<=[.!?])\s+", context) if s.strip()]
-        if not sentences:
+        if not sentences or not q:
             return LLMResponse(text="I don't know")
-        best = max(sentences, key=lambda s: len(q & set(_WORD.findall(s.lower()))))
+        best = max(sentences, key=lambda s: len(q & _content(s)))
+        # Like a careful model: if nothing in the context is about the question, refuse.
+        if len(q & _content(best)) < max(2, round(0.4 * len(q))):
+            return LLMResponse(text="I don't know")
         return LLMResponse(text=best.strip())

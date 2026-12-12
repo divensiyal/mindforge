@@ -27,6 +27,19 @@ export const getJob = (id) => request(`/compare/jobs/${id}`);
 export const rerank = (reports, priorities) =>
   request("/compare/recommend", { method: "POST", body: JSON.stringify({ reports, priorities }) });
 
+export const deploy = (payload) => request("/deployments", { method: "POST", body: JSON.stringify(payload) });
+export const ask = (id, question) =>
+  request(`/deployments/${id}/ask`, { method: "POST", body: JSON.stringify({ question }) });
+export const markdownReport = (result) =>
+  fetch(`${API_URL}/reports/markdown`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(result),
+  }).then(async (res) => {
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    return res.text();
+  });
+
 export function parseFile(file) {
   const form = new FormData();
   form.append("file", file);

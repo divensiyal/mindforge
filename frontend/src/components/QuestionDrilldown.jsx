@@ -1,13 +1,23 @@
 import { useMemo, useState } from "react";
-import { label } from "../labels.js";
+import { DIAGNOSIS, diagnosisLabel, label } from "../labels.js";
+
+const GOOD = new Set(["correct", "correct_refusal"]);
 
 export default function QuestionDrilldown({ items, reports, winner }) {
   const [system, setSystem] = useState(winner ?? reports[0]?.system_name);
-  const [onlyMisses, setOnlyMisses] = useState(false);
+  const [filter, setFilter] = useState("all");
 
   const report = reports.find((r) => r.system_name === system) ?? reports[0];
   const scoreById = useMemo(() => Object.fromEntries(report.items.map((s) => [s.item_id, s])), [report]);
-  const rows = items.filter((i) => scoreById[i.id] && (!onlyMisses || scoreById[i.id].quality < 1));
+  const present = DIAGNOSIS.filter((d) => report.diagnosis?.[d.id]);
+  const rows = items.filter((i) => {
+    const s = scoreById[i.id];
+    if (!s) return false;
+    if (filter === "all") return true;
+    if (filter === "wrong") return !GOOD.has(s.diagnosis);
+    if (filter === "traps") return !i.answerable;
+    return s.diagnosis === filter;
+  });
 
   return (
     <section className="panel">
@@ -23,39 +33,46 @@ export default function QuestionDrilldown({ items, reports, winner }) {
             ))}
           </select>
         </label>
-        <label className="check inline">
-          <input type="checkbox" checked={onlyMisses} onChange={(e) => setOnlyMisses(e.target.checked)} />
-          Only show misses
+        <label>
+          Show{" "}
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="all">All questions</option>
+            <option value="wrong">Only mistakes</option>
+            <option value="traps">Only trap questions</option>
+            {present.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label} ({report.diagnosis[d.id]})
+              </option>
+            ))}
+          </select>
         </label>
         <span className="muted small">{rows.length} shown</span>
       </div>
       <ol className="questions">
         {rows.map((item) => {
           const s = scoreById[item.id];
-          const status = s.abstained
-            ? "refused"
-            : s.quality >= 1
-              ? "correct"
-              : s.hallucinated || s.judge === 0
-                ? "wrong"
-                : "partial";
+          const good = GOOD.has(s.diagnosis);
           return (
-            <li key={item.id} className={`q q-${status}`}>
-              <p className="q-text">{item.question}</p>
+            <li key={item.id} className="q">
+              <p className="q-text">
+                {!item.answerable && <span className="badge neutral">Trap question</span>} {item.question}
+              </p>
               <dl>
                 <dt>Expected</dt>
-                <dd>{item.reference_answer}</dd>
+                <dd>{item.answerable ? item.reference_answer : <em>“I don't know” — {item.why_unanswerable || "the documents don't say"}</em>}</dd>
                 <dt>Got</dt>
                 <dd>{s.answer || <em>(empty)</em>}</dd>
               </dl>
-              <span className={`badge status-${status}`}>
-                {{ correct: "✓ Correct", refused: "– Refused", wrong: s.hallucinated ? "✕ Hallucinated" : "✕ Wrong", partial: "◐ Partial" }[status]}
-                {status === "partial" && ` · recall ${Math.round(s.recall * 100)}%`}
+              <span className={`badge ${good ? "status-correct" : "status-wrong"}`} title={DIAGNOSIS.find((d) => d.id === s.diagnosis)?.hint}>
+                {good ? "✓" : "✕"} {diagnosisLabel(s.diagnosis)}
               </span>
-              <details>
-                <summary>Source passage ({item.doc_id})</summary>
-                <p>{item.source_passage}</p>
-              </details>
+              {s.quality > 0 && s.quality < 1 && <span className="muted small"> recall {Math.round(s.recall * 100)}%</span>}
+              {item.answerable && (
+                <details>
+                  <summary>Source passage ({item.doc_id})</summary>
+                  <p>{item.source_passage}</p>
+                </details>
+              )}
             </li>
           );
         })}
