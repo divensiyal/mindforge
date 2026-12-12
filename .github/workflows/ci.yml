@@ -56,6 +56,26 @@ jobs:
             -d '{"collection":"t","question":"how often do I change my login credentials","k":1}' | tee /tmp/s.json
           python3 -c "import json; r=json.load(open('/tmp/s.json'))['results']; assert r[0]['doc_id']=='a', r"
 
+  action-selftest:
+    # Runs this repo's own GitHub Action on the sample handbook, exactly as a user would.
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - id: mindforge
+        uses: ./
+        with:
+          docs: data/samples
+          setups: base,rag-bm25,rag-hybrid
+          min-quality: "0.6"
+          max-hallucination: "0.25"
+          min-trap-refusal: "0.75"
+      - name: Check the action's outputs
+        run: |
+          echo "winner=${{ steps.mindforge.outputs.winner }} quality=${{ steps.mindforge.outputs.quality }}"
+          test "${{ steps.mindforge.outputs.passed }}" = "true"
+          case "${{ steps.mindforge.outputs.winner }}" in rag-*) ;; *) echo "expected a RAG setup to win"; exit 1;; esac
+
   train-smoke:
     # Runs the real fine-tuning path (prepare -> LoRA train -> 4-setup benchmark) on a tiny
     # model on CPU, so the GPU code is exercised on every push, not just on Colab.

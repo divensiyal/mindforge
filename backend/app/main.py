@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import compare as compare_api
+from app.api import deployments as deployments_api
 from app.api import documents as documents_api
 from app.api import eval as eval_api
 from app.api import rag as rag_api
@@ -36,6 +37,7 @@ app.include_router(eval_api.router)
 app.include_router(rag_api.router)
 app.include_router(compare_api.router)
 app.include_router(documents_api.router)
+app.include_router(deployments_api.router)
 
 
 @app.get("/health")

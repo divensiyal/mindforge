@@ -1,0 +1,77 @@
+name: MindForge RAG eval
+description: Measure RAG answer quality, hallucinations and trap-question refusals on your documents, and fail the build when they regress.
+author: divensiyal
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  docs:
+    description: Folder of .md / .txt / .pdf documents, relative to the repository root
+    required: true
+  setups:
+    description: Comma-separated setups to compare (base, rag-bm25, rag-dense, rag-hybrid)
+    default: base,rag-bm25,rag-hybrid
+  check:
+    description: Setup the gate checks ("winner" = the one MindForge recommends)
+    default: winner
+  min-quality:
+    description: Fail if quality is below this (0-1)
+    default: "0"
+  max-hallucination:
+    description: Fail if the hallucination rate is above this (0-1)
+    default: "1"
+  min-trap-refusal:
+    description: Fail if the setup refuses fewer than this share of unanswerable trap questions (0-1)
+    default: "0"
+  max-items:
+    description: Answerable test questions to generate
+    default: "20"
+
+outputs:
+  winner:
+    description: The recommended setup
+    value: ${{ steps.eval.outputs.winner }}
+  quality:
+    description: Quality of the checked setup (0-1)
+    value: ${{ steps.eval.outputs.quality }}
+  hallucination-rate:
+    description: Hallucination rate of the checked setup (0-1)
+    value: ${{ steps.eval.outputs.hallucination_rate }}
+  passed:
+    description: '"true" if every threshold was met'
+    value: ${{ steps.eval.outputs.passed }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install MindForge
+      shell: bash
+      run: pip install -q -r "$GITHUB_ACTION_PATH/backend/requirements.txt"
+    - name: Run the evaluation
+      id: eval
+      shell: bash
+      working-directory: ${{ github.action_path }}/backend
+      # Inputs go through env vars, never straight into the script, so they can't inject shell code.
+      env:
+        MF_DOCS: ${{ inputs.docs }}
+        MF_SETUPS: ${{ inputs.setups }}
+        MF_CHECK: ${{ inputs.check }}
+        MF_MIN_QUALITY: ${{ inputs.min-quality }}
+        MF_MAX_HALLUCINATION: ${{ inputs.max-hallucination }}
+        MF_MIN_TRAP_REFUSAL: ${{ inputs.min-trap-refusal }}
+        MF_MAX_ITEMS: ${{ inputs.max-items }}
+      run: |
+        python -m app.cli run \
+          --docs "$GITHUB_WORKSPACE/$MF_DOCS" \
+          --setups "$MF_SETUPS" \
+          --check "$MF_CHECK" \
+          --min-quality "$MF_MIN_QUALITY" \
+          --max-hallucination "$MF_MAX_HALLUCINATION" \
+          --min-trap-refusal "$MF_MIN_TRAP_REFUSAL" \
+          --max-items "$MF_MAX_ITEMS" \
+          --out-md "$RUNNER_TEMP/mindforge-report.md" \
+          --out-json "$RUNNER_TEMP/mindforge-report.json"

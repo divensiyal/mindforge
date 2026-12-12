@@ -9,3 +9,9 @@ def reset_rate_limit():
     ratelimit._limiter._hits.clear()
     yield
     ratelimit._limiter._hits.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_ask_limit():
+    ratelimit._ask_limiter._hits.clear()
+    yield

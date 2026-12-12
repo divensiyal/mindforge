@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.compare.engine import SETUPS, ComparisonResult, load_benchmarks, load_samples, run_comparison
 from app.compare.jobs import Job, store
 from app.compare.recommend import Priorities, Recommendation, recommend
+from app.compare.report import to_markdown
 from app.core.ratelimit import rate_limited
 from app.eval.schemas import Document, EvalReport
 
@@ -107,3 +109,9 @@ class RecommendRequest(BaseModel):
 def compare_recommend(req: RecommendRequest) -> Recommendation:
     """Re-rank any set of reports, e.g. adding a fine-tuned adapter scored on Colab."""
     return recommend(req.reports, req.priorities)
+
+
+@router.post("/reports/markdown", response_class=PlainTextResponse)
+def report_markdown(result: ComparisonResult) -> str:
+    """Render any comparison (live run, benchmark or imported file) as a Markdown report."""
+    return to_markdown(result)

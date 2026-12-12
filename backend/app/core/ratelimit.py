@@ -49,3 +49,13 @@ def rate_limited(request: Request) -> None:
     """FastAPI dependency. Disabled when the limit is set to 0."""
     if _limiter.limit > 0:
         _limiter.check(client_ip(request))
+
+
+# Deployed Q&A endpoints are cheap (one LLM call), so they get their own, larger budget
+# and never eat into the comparison limit.
+_ask_limiter = RateLimiter(int(os.getenv("MINDFORGE_ASK_LIMIT_PER_HOUR", "60")))
+
+
+def ask_limited(request: Request) -> None:
+    if _ask_limiter.limit > 0:
+        _ask_limiter.check(client_ip(request))
