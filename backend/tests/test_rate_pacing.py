@@ -155,3 +155,23 @@ def test_known_model_prices_apply_unless_overridden(monkeypatch):
     assert _prices("unknown-model") == (0.0, 0.0)
     monkeypatch.setenv("MINDFORGE_PRICE_PROMPT_PER_1K", "0.001")
     assert _prices("openai/gpt-oss-20b")[0] == 0.001
+
+
+def test_warm_up_fills_the_embedding_cache(monkeypatch):
+    from app.rag import embeddings
+
+    calls = []
+
+    class Counting:
+        def embed(self, texts):
+            calls.append(len(texts))
+            import numpy as np
+            return np.ones((len(texts), 4), dtype=np.float32)
+
+    embeddings.reset_embedder()
+    monkeypatch.setattr(embeddings, "_build", lambda kind: (Counting(), "fake:model"))
+    n = embeddings.warm_up({40: ["a b", "c d"], 80: ["a b c d"]})
+    assert n == 3 and calls == [2, 1]
+    embeddings.get_embedder().embed(["a b", "a b c d"])  # cache hits: no new inner calls
+    assert calls == [2, 1]
+    embeddings.reset_embedder()

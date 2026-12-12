@@ -28,7 +28,7 @@ export default function CostProjection({ reports, winner }) {
             <thead>
               <tr>
                 <th scope="col">Setup</th>
-                <th scope="col">Per question</th>
+                <th scope="col">Per 1,000 questions</th>
                 <th scope="col">Per month</th>
                 <th scope="col">Avg latency</th>
               </tr>
@@ -39,7 +39,7 @@ export default function CostProjection({ reports, winner }) {
                 return (
                   <tr key={r.system_name} className={r.system_name === winner ? "is-winner" : ""}>
                     <th scope="row">{label(r.system_name)}</th>
-                    <td>{money(per)}</td>
+                    <td>{money(per * 1000)}</td>
                     <td>{money(per * perDay * 30)}</td>
                     <td>{Math.round(r.avg_latency_s * 1000)} ms</td>
                   </tr>

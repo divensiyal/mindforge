@@ -1,4 +1,7 @@
+import logging
 import os
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,10 +15,35 @@ from app.api import rag as rag_api
 from app.core.llm import LLMError, client_from_env
 from app.rag.embeddings import embedder_info
 
+def _warm_sample_embeddings() -> None:
+    """Pre-embed the sample handbook at every chunk size the tuner tries, in the background.
+    On a free-tier CPU this turns the demo's first run from minutes of embedding into cache hits."""
+    try:
+        from app.compare.engine import load_samples
+        from app.rag.chunker import chunk_documents
+        from app.rag.embeddings import warm_up
+        from app.rag.tuner import DEFAULT_SIZES
+
+        docs = load_samples()
+        sizes = sorted({*DEFAULT_SIZES, 60})
+        n = warm_up({size: [c.text for c in chunk_documents(docs, size, size // 4)] for size in sizes})
+        logging.getLogger("mindforge").info("warmed %d sample chunk embeddings", n)
+    except Exception as e:  # warming is an optimisation; never take the server down for it
+        logging.getLogger("mindforge").warning("embedding warm-up skipped: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if os.getenv("MINDFORGE_WARMUP", "1") != "0":
+        threading.Thread(target=_warm_sample_embeddings, daemon=True, name="mindforge-warmup").start()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="MindForge",
     description="Measure whether RAG, fine-tuning, or both is best for your data.",
-    version="0.7.0",
+    version="0.7.1",
 )
 
 app.add_middleware(

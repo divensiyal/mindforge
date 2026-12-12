@@ -233,4 +233,4 @@ def test_parse_pdf_txt_and_rejections():
 
 def test_health_reports_embedder():
     h = TestClient(app).get("/health").json()
-    assert h["embedder"]["name"] == "hash" and h["version"] == "0.7.0"
+    assert h["embedder"]["name"] == "hash" and h["version"] == "0.7.1"

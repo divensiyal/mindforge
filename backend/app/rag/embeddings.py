@@ -97,3 +97,17 @@ def reset_embedder() -> None:
     global _embedder, _info
     with _lock:
         _embedder, _info = None, {}
+
+
+def warm_up(texts_by_size: dict[int, list[str]]) -> int:
+    """Embed texts ahead of time (cached), so the first comparison on these documents
+    doesn't pay for it. Returns how many texts were embedded."""
+    emb = get_embedder()
+    if embedder_info().get("name") == "hash":
+        return 0  # instant anyway
+    n = 0
+    for texts in texts_by_size.values():
+        if texts:
+            emb.embed(texts)
+            n += len(texts)
+    return n
